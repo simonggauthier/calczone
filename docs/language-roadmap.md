@@ -94,8 +94,9 @@ comparisons, `if` and loops.
   results and variables holding one.
 - **Later:** multi-line bodies, once there are statements to put in them.
 - **Maybe:** anonymous functions (`x => x^2`, `() => f2(5)`), to pass to `map` or to fix a
-  function's arguments without naming a wrapper. Open: whether they capture the enclosing
-  function's parameters (closures), which saving would have to store. See journal #23.
+  function's arguments without naming a wrapper. No closures: like user functions, the body
+  sees only its own parameters, so the source text describes it fully. Using an enclosing
+  function's parameter in the body is a `SyntaxError` at definition. See journal #23.
 
 ## 4. Strings and lists
 

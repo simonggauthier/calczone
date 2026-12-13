@@ -302,11 +302,12 @@
         defining a named one first. Also to fix a function's arguments when passing it: with
         f(x) = x() + 2 and f2(x) = x + 1, today f(f2) fails (x() takes 1 argument) and needs a
         named wrapper, g() = f2(5), then f(g); this would be f(() => f2(5)). Moved from AI
-        suggestions. Open: the syntax (x => x^2, (x, y) => x + y, () => ...); whether the body
-        sees only its parameters, like user functions, or also captures the enclosing function's
-        parameters (a closure: inside h(v) = f(() => f2(v)) it needs v). Capturing makes the
-        function more than its source text, so saving it would also need the captured values
-        (saveValue), and the format would change.
+        suggestions. No closures, decided: like user functions, the body sees only its own
+        parameters, and other names are looked up at call time. So it's fully described by its
+        source text, shown and saved as such (<function x => x^2>). Using an enclosing function's
+        parameter in the body (h(v) = map(x => x + v, l)) throws a SyntaxError when h is defined,
+        rather than silently finding a sheet variable v at call time; pass the value as an
+        argument instead. Open: the syntax (x => x^2, (x, y) => x + y, () => ...).
 
 # Features Claude suggests when asked. Moved to Next or Wishes once the user picks them.
 - section: AI suggestions
