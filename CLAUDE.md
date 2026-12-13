@@ -1,6 +1,6 @@
 # CalcZone
 
-Electron + TypeScript desktop app (electron-builder). Tabbed "sheets"; each sheet is a JavaScript console that prints results under the input.
+Electron + TypeScript desktop app (electron-builder). Tabbed "sheets"; each sheet is a console for CalcZone's own small language that prints results under the input. The language grows in phases; see `docs/language-roadmap.md`.
 
 ## Commands
 
@@ -26,25 +26,26 @@ src/renderer/                    bundled by Vite (vite.config.mts), one class pe
   autocomplete.ts                Autocomplete: suggestion list for built-ins
   messages.ts                    renderer <-> worker message types
   worker/                        evaluator worker (own tsconfig, WebWorker lib)
-    eval-worker.ts               entry: console forwarding, evaluate, clear
-    sheet-globals.ts             built-in sheet functions (sum, avg, range, title, clear, exit)
-    format.ts, post.ts           value formatting; typed postMessage
+    eval-worker.ts               entry: evaluate, clear, posts built-ins for autocomplete
+    lexer.ts, parser.ts, ast.ts  Lexer (tokens with columns), Parser (Pratt), syntax tree types
+    interpreter.ts               Interpreter: evaluates the tree, keeps l<n> results
+    sheet-globals.ts             built-in sheet functions (sum, avg, clear, exit)
+    format.ts, post.ts           value/error formatting; typed postMessage
 ```
 
 ## Behavior worth knowing
 
-- Results are stored in `l<n>` per sheet; a failed entry stores what it threw. Each entry has a never-reused `id` (matches the result message) and a `label` (the `n`). Ctrl+L / `clear()` empty the output, delete the `l<n>` globals and restart labels at 1; entries still running then finish silently (dropped in `SheetEvaluator`, not stored thanks to the worker's `generation` check). Esc terminates and restarts the worker (sheet variables reset; numbering continues).
-- Indirect `eval`: `x = 1`, `var`, `function` persist; top-level `let`/`const` don't; no top-level `await` (a returned promise is awaited).
-- Built-ins: add a method to `sheetGlobals` in `worker/sheet-globals.ts`. They're installed non-enumerable but writable. The worker posts their names and parameter lists (parsed from the built source) for autocomplete. A built-in that needs the UI posts a message (`title`, `clear`, `exit`): add it to `messages.ts`, `SheetEvaluatorHandlers` and `SheetConsole`. Never name one `l<n>`.
+- Language (phase 1): one expression per entry. It supports plain-float numbers (`3`, `.5`, `1e3`), `+ - * / % ^` and parentheses. `^` is right-associative and tighter than unary minus (`-2^2 = -4`). Also `l<n>` references and calls to built-ins. Newlines are whitespace. Errors use JS error names (`SyntaxError: Unexpected ')' at column 5`). Values are `number | undefined` (`undefined` = a built-in with no result).
+- Results are stored in `l<n>` per sheet by the `Interpreter`; referencing a failed entry raises `l3 failed: ...`. Each entry has a never-reused `id` (matches the result message) and a `label` (the `n`). Ctrl+L / `clear()` empty the output, delete the results and restart labels at 1. Entries still running then finish silently: evaluation is synchronous, so the worker handles the `clear` after them, and `SheetEvaluator` drops their result messages. Esc terminates and restarts the worker (results reset; numbering continues).
+- Built-ins: add an entry `{ name, params, call }` to `sheetGlobals` in `worker/sheet-globals.ts`. `params` is shown by autocomplete. The argument count is checked unless a param starts with `...`. Arguments arrive as numbers. A built-in that needs the UI posts a message (`title`, `clear`, `exit`): add it to `messages.ts`, `SheetEvaluatorHandlers` and `SheetConsole`. Never name one `l<n>`.
 - Autocomplete: Up/Down pick, Tab/Enter insert `name(` (`name()` if no params), Esc dismisses.
 
 ## Architecture rules
 
 - Keep `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true` and the strict CSP (`'self'` only, no inline, no `'unsafe-eval'`).
 - Privileged features: type in `shared/api.ts`, implement in preload, declare in `global.d.ts`; Node/OS work goes in main via `ipcMain.handle`. The sandboxed preload can only `require('electron')` (`import type` is fine).
-- User code runs only in the worker (file:// workers don't inherit the page CSP, so `eval` works there). The worker sends back only strings.
-- Vite config: `base: './'` (the app loads over `file://`), `minify: false` (minifying would mangle the parameter names autocomplete shows), worker `format: 'iife'`. The worker must be created as `new Worker(new URL('./worker/eval-worker.ts', import.meta.url))` for Vite to bundle it.
-- Worker imports run before its own code, so `sheet-globals.ts` exports `installSheetGlobals()`, which eval-worker calls after console forwarding is set up.
+- Entries are interpreted, never run as JavaScript (no `eval`). They're evaluated only in the worker, so a long evaluation can't freeze the UI and Esc can stop it. The worker sends back only strings.
+- Vite config: `base: './'` (the app loads over `file://`), worker `format: 'iife'`. The worker must be created as `new Worker(new URL('./worker/eval-worker.ts', import.meta.url))` for Vite to bundle it.
 - tsconfigs extend `tsconfig.base.json`: root (main/preload/shared, Node, `nodenext`, emits), `src/renderer` (DOM, noEmit), `src/renderer/worker` (WebWorker, noEmit). TypeScript is v7: use `nodenext`/`bundler`, not `node10`.
 
 ## Gotchas

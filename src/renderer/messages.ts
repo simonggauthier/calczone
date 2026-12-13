@@ -12,7 +12,7 @@ export type EvalRequest =
 // A built-in sheet function, offered as an autocomplete suggestion in the console input.
 export interface SheetGlobalInfo {
   name: string;
-  params: string; // parameter list as written, e.g. "start, end, step = 1"
+  params: string; // parameter list, e.g. "...values"; empty if none
 }
 
 export type LogLevel = 'log' | 'info' | 'warn' | 'error' | 'debug';

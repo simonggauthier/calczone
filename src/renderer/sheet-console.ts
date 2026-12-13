@@ -3,7 +3,7 @@ import { ConsoleOutput } from './console-output';
 import { InputHistory } from './input-history';
 import { SheetEvaluator } from './sheet-evaluator';
 
-// One sheet's console: the output log above an input where the user types JS entries.
+// One sheet's console: the output log above an input where the user types entries.
 // Connects the parts: entries go to the SheetEvaluator, what it reports goes to the
 // ConsoleOutput, and keys in the input go to the Autocomplete, the InputHistory or the evaluator.
 export class SheetConsole {
@@ -116,7 +116,7 @@ export class SheetConsole {
 
   private stop(): void {
     this.evaluator.stop();
-    this.output.appendNotice('Evaluation stopped. Variables in this sheet were reset.');
+    this.output.appendNotice('Evaluation stopped. Results in this sheet were reset.');
   }
 
   private showRunning(running: boolean): void {

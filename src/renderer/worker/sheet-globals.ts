@@ -1,65 +1,58 @@
-// Built-in functions available as globals in every sheet. eval-worker.ts installs them before
-// any user code runs, so they're reinstalled when Esc restarts a worker.
+// Built-in functions available in every sheet, called by the Interpreter.
 //
-// To add a global, add a method to `sheetGlobals`. Use method syntax (`name(...) {}`) so the
-// function's name shows in results (`[Function: name]`). Avoid names matching `l<n>`, which
-// are reserved for entry results. A built-in that needs the UI posts a message that
-// sheet-evaluator.ts handles in the renderer.
+// To add one, add an entry to `sheetGlobals`. `params` is shown by autocomplete and checked
+// against the call's argument count unless one starts with `...` (any number of arguments).
+// Arguments arrive evaluated, as numbers. Avoid names matching `l<n>`, which are reserved for
+// entry results. A built-in that needs the UI posts a message that sheet-evaluator.ts handles
+// in the renderer.
 
 import type { SheetGlobalInfo } from '../messages';
+import type { Value } from './interpreter';
 import { post } from './post';
 
-const sheetGlobals: Record<string, unknown> = {
-  sum(...values: (number | number[])[]): number {
-    return values.flat().reduce((total, v) => total + v, 0);
-  },
+export interface SheetGlobal {
+  name: string;
+  params: string[];
+  call(args: number[]): Value;
+}
 
-  avg(...values: (number | number[])[]): number {
-    const flat = values.flat();
-    return flat.reduce((total, v) => total + v, 0) / flat.length;
+const sheetGlobals: SheetGlobal[] = [
+  {
+    name: 'sum',
+    params: ['...values'],
+    call: (values) => values.reduce((total, v) => total + v, 0),
   },
-
-  // range(5) → [0, 1, 2, 3, 4]; range(2, 5) → [2, 3, 4]; range(0, 1, 0.25) → [0, 0.25, 0.5, 0.75]
-  range(start: number, end?: number, step = 1): number[] {
-    if (end === undefined) [start, end] = [0, start];
-    if (step === 0) throw new RangeError('range step must not be 0');
-    const result: number[] = [];
-    for (let i = 0; step > 0 ? start + i * step < end : start + i * step > end; i++) {
-      result.push(start + i * step);
-    }
-    return result;
+  {
+    name: 'avg',
+    params: ['...values'],
+    call: (values) => values.reduce((total, v) => total + v, 0) / values.length,
   },
-
-  // Renames the sheet's tab; title() or title('') restores the default name. Returns the title.
-  title(text: unknown = ''): string {
-    const title = String(text).trim();
-    post({ type: 'title', title });
-    return title;
-  },
-
   // Clears the sheet's output and its l<n> results, like Ctrl+L; numbering restarts at l1.
   // The renderer does the clearing, so the calling entry's own result is dropped too.
-  clear(): void {
-    post({ type: 'clear' });
+  {
+    name: 'clear',
+    params: [],
+    call: () => {
+      post({ type: 'clear' });
+      return undefined;
+    },
   },
-
   // Quits the app. The worker can't reach Electron, so it asks the renderer to.
-  exit(): void {
-    post({ type: 'exit' });
+  {
+    name: 'exit',
+    params: [],
+    call: () => {
+      post({ type: 'exit' });
+      return undefined;
+    },
   },
-};
+];
 
-export function installSheetGlobals(): void {
-  // Non-enumerable, like built-ins, but writable and configurable so a sheet can still
-  // redefine a name (`sum = ...`, `function sum() {}`) for itself.
-  for (const [name, value] of Object.entries(sheetGlobals)) {
-    Object.defineProperty(globalThis, name, { value, writable: true, configurable: true, enumerable: false });
-  }
+export function findSheetGlobal(name: string): SheetGlobal | undefined {
+  return sheetGlobals.find((global) => global.name === name);
+}
 
-  // Tell the sheet's console which functions to suggest. Parameter lists come from the built
-  // source (`range(start, end, step = 1) {`), which is why the Vite build isn't minified.
-  const globals: SheetGlobalInfo[] = Object.entries(sheetGlobals)
-    .filter(([, value]) => typeof value === 'function')
-    .map(([name, value]) => ({ name, params: /^[^(]*\(([^)]*)\)/.exec(String(value))?.[1] ?? '' }));
-  post({ type: 'globals', globals });
+// For the sheet's console to suggest.
+export function sheetGlobalInfo(): SheetGlobalInfo[] {
+  return sheetGlobals.map(({ name, params }) => ({ name, params: params.join(', ') }));
 }

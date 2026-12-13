@@ -9,8 +9,6 @@ export default defineConfig({
   build: {
     outDir: '../../dist/renderer',
     emptyOutDir: true,
-    // Autocomplete reads built-in parameter names from the built source, so don't mangle them.
-    minify: false,
   },
   worker: {
     format: 'iife',
