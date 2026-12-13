@@ -70,6 +70,14 @@
           notes: TabStrip, SheetConsole, Autocomplete, and the session saved and restored.
         - id: 34
           title: Run the tests in CI (GitHub Actions)?
+    - id: 55
+      title: Rich input for functions
+      notes: >
+        The input side of rich results (#9): give a function's arguments with something richer
+        than typed text. Open: what that looks like (a form for a function's params, controls
+        such as sliders, file or date pickers, an image or data pasted in) and how such an input
+        ends up as an entry the language accepts, since every entry is still parsed and saved as
+        text.
     - id: 9
       title: Rich results, rendered by type (charts, images...)
       notes: >
