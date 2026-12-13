@@ -137,6 +137,13 @@ body {
   opacity: 0.6;
 }
 
+.journal-id {
+  display: inline-block;
+  min-width: 2.5em;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, CanvasText 55%, Canvas);
+}
+
 .journal-notes {
   margin: 2px 0 0 1.5em;
   white-space: pre-wrap;

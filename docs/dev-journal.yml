@@ -1,18 +1,22 @@
 # CalcZone dev journal: next features and wishes. Shown read-only in the app's Journal tab, in
 # this order. Bundled at build time (vite.config.mts parses it), so rebuild after editing.
 #
-# Each section has `items`; an item has a `title`, optional `notes` and optional `done: true`.
-# Write long notes as folded blocks (`notes: >`): the app wraps them to the window.
+# Each section has `items`; an item has an `id`, a `title`, optional `notes` and optional
+# `done: true`. Write long notes as folded blocks (`notes: >`): the app wraps them to the window.
+# The `id` is how items are referred to (#12): unique across the journal and never reused. A new
+# item takes the highest id + 1, and an item keeps its id when it moves to another section.
 
 - section: Next
   items:
-    - title: Better-looking tabs (cosmetic UI)
+    - id: 1
+      title: Better-looking tabs (cosmetic UI)
       done: true
       notes: >
         Rounded, browser-like tabs on a darker bar, the active one joining the panel; titles
         follow the light/dark theme. The Journal tab reads ⭐ Journal. A "+" button after the
         last tab opens a sheet (Ctrl+T). No hover effects. Other cosmetic changes go in new items.
-    - title: Variables (a = 3)
+    - id: 2
+      title: Variables (a = 3)
       done: true
       notes: >
         Phase 2. Variables persist across entries and live in InterpreterState; clear() deletes
@@ -20,7 +24,8 @@
         A variable holding a function is callable. An assignment shows its value and takes an
         l<n>. Variables and user functions share one namespace, last one wins. No language
         version bump: `a = 3` used to be a SyntaxError.
-    - title: Note taking, written in the language
+    - id: 3
+      title: Note taking, written in the language
       notes: >
         Take notes in a sheet, mixed with calculations, but every note is an entry the language
         accepts: no free-text mode that bypasses the parser. Where notes need more, grow the
@@ -31,19 +36,25 @@
         the output (plain text, no result line?); whether it takes an l<n> label; how Up/Down
         history and autocomplete treat it. Syntax that only makes errors valid needs no
         migration; anything that changes what a valid entry means bumps LANGUAGE_VERSION.
-    - title: Lists, and bring back range(start, end, step)
+    - id: 4
+      title: Lists, and bring back range(start, end, step)
       notes: Phase 4. range() existed in the JS version.
-    - title: Comparisons, if and loops
+    - id: 5
+      title: Comparisons, if and loops
       notes: >
         Lets recursion stop. Esc already stops a runaway loop by terminating the worker.
         New keywords bump LANGUAGE_VERSION, with a migration.
-    - title: Multi-line function bodies
+    - id: 6
+      title: Multi-line function bodies
       notes: Keep `f(x) = ...` or switch to a keyword form (`fn f(x) { ... }`)? Still open.
-    - title: File > Open / Save / Save As for named session files
+    - id: 7
+      title: File > Open / Save / Save As for named session files
       notes: dialog + fs in main, reusing the session JSON.
-    - title: Error positions as line:column
+    - id: 8
+      title: Error positions as line:column
       notes: Columns count from the start of the entry, so they're off for multi-line entries.
-    - title: Rich results, rendered by type (charts, images...)
+    - id: 9
+      title: Rich results, rendered by type (charts, images...)
       notes: >
         Each result type can choose how its output line renders, instead of always a formatted
         text line: a chart value from a chart function draws a chart, an HTTP request that
@@ -54,8 +65,9 @@
         the session (big payloads like images), and what `format` shows for them so a result
         can still be typed back in. Images need the CSP to allow `data:`/`blob:` in img-src;
         HTTP goes through main (ipcMain.handle), not the sandboxed renderer. The plot() AI
-        suggestion would be the first chart view.
-    - title: User functions declare their types
+        suggestion (#20) would be the first chart view.
+    - id: 10
+      title: User functions declare their types
       notes: >
         Every type comes from a literal (number, string) or a built-in's return type; user
         functions are the exception, so they declare the type of each parameter and the type
@@ -77,61 +89,79 @@
 
 - section: Wishes
   items:
-    - title: Exact decimals (0.1 + 0.2 = 0.3)
+    - id: 11
+      title: Exact decimals (0.1 + 0.2 = 0.3)
       notes: Instead of plain floats. Undecided.
-    - title: Call any expression, not just a name ((l3)(1))
-    - title: An app icon
-    - title: Signed builds
-    - title: Test the Mac and Linux targets
-    - title: Automated tests
+    - id: 12
+      title: Call any expression, not just a name ((l3)(1))
+    - id: 13
+      title: An app icon
+    - id: 14
+      title: Signed builds
+    - id: 15
+      title: Test the Mac and Linux targets
+    - id: 16
+      title: Automated tests
       notes: There are none yet; changes are verified by driving the app.
 
 # Features Claude suggests when asked. Moved to Next or Wishes once the user picks them.
 - section: AI suggestions
   items:
-    - title: Live preview of the result while typing
+    - id: 17
+      title: Live preview of the result while typing
       notes: >
         Show the input's value greyed out under it as you type, like a browser console. Needs a
         side-effect-free evaluation in the worker: built-ins like title() and clear() must not
         run, and nothing is stored in l<n>. Debounced, and cut short if it runs too long.
-    - title: Math library (sqrt, sin, ln, pi, round, min, max...)
+    - id: 18
+      title: Math library (sqrt, sin, ln, pi, round, min, max...)
       notes: >
         The everyday calculator built-ins. Open: are pi and e constants (needs names that aren't
         calls, like variables) or functions (pi())? Degrees or radians for trig, or both?
-    - title: Units (3 km + 200 m, 5 ft in cm)
+    - id: 19
+      title: Units (3 km + 200 m, 5 ft in cm)
       notes: >
         A number with a unit is a new type: adding meters to seconds is a TypeError, as the
         strict types want. `in` converts. Start with length, mass, time, data sizes.
-    - title: plot(f, from, to) draws a chart in the output
+    - id: 20
+      title: plot(f, from, to) draws a chart in the output
       notes: >
         The output line holds an SVG drawn from samples the worker computes (it still sends
         only strings/data, never code). Works with user functions and built-ins (plot(sin, 0, 6)).
-    - title: Click a result to insert its l<n>
+    - id: 21
+      title: Click a result to insert its l<n>
       notes: >
         Clicking an output line's label inserts `l3` at the cursor; Alt+click inserts the value.
         Quicker than reading the number off the screen.
-    - title: Syntax highlighting in the input and output
+    - id: 22
+      title: Syntax highlighting in the input and output
       notes: >
         Colour numbers, strings, names and operators. The renderer would need its own copy of the
         lexer (or the worker sends back token spans). Also flag unbalanced parentheses.
-    - title: Anonymous functions (x => x^2)
+    - id: 23
+      title: Anonymous functions (x => x^2)
       notes: >
         Function values without a name, to pass to plot() now and to map/filter once lists
         exist. Same rule as user functions: the body sees only its parameters.
-    - title: help(name)
+    - id: 24
+      title: help(name)
       notes: >
         Prints what a built-in does, with an example. Autocomplete could show the same one-liner
         next to the selected suggestion. Needs a description on each sheetGlobals entry.
-    - title: Hex and binary (0xff, 0b1010, hex(n), bin(n))
+    - id: 25
+      title: Hex and binary (0xff, 0b1010, hex(n), bin(n))
       notes: Literals plus formatting built-ins returning strings. Handy for programmers.
-    - title: Rename a tab by double-clicking it
+    - id: 26
+      title: Rename a tab by double-clicking it
       notes: >
         Edit the title in place, same effect as title('...'). Drag tabs to reorder them too.
-    - title: Zoom (Ctrl+= / Ctrl+- / Ctrl+0)
+    - id: 27
+      title: Zoom (Ctrl+= / Ctrl+- / Ctrl+0)
       notes: >
         Change the root font size (everything scales from it via rem/em). Saved with the session,
         or as an app setting outside it?
-    - title: Copy a sheet as Markdown
+    - id: 28
+      title: Copy a sheet as Markdown
       notes: >
         Entries and results as a Markdown code block, to paste into notes or a chat. Through the
         clipboard API (needs a privileged call through the preload?).

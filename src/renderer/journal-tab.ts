@@ -9,6 +9,7 @@ export interface JournalSection {
 }
 
 export interface JournalItem {
+  id: number; // unique across the journal, shown as #12
   title: string;
   notes?: string;
   done?: boolean;
@@ -49,7 +50,7 @@ export class JournalTab {
     if (!journal) {
       const error = document.createElement('p');
       error.className = 'journal-error';
-      error.textContent = "docs/dev-journal.yml isn't a valid journal.";
+      error.textContent = "docs/dev-journal.yml isn't a valid journal (or two items share an id).";
       this.panel.append(error);
       return;
     }
@@ -69,10 +70,13 @@ function renderItem(item: JournalItem): HTMLLIElement {
   const marker = document.createElement('span');
   marker.className = 'journal-marker';
   marker.textContent = item.done ? '☑' : '☐';
+  const id = document.createElement('span');
+  id.className = 'journal-id';
+  id.textContent = `#${item.id}`;
   const title = document.createElement('span');
   title.className = 'journal-title';
   title.textContent = item.title;
-  li.append(marker, title);
+  li.append(marker, id, title);
   if (item.notes) {
     const notes = document.createElement('p');
     notes.className = 'journal-notes';
@@ -82,9 +86,11 @@ function renderItem(item: JournalItem): HTMLLIElement {
   return li;
 }
 
-// The journal, or undefined if the YAML doesn't have the journal's shape.
+// The journal, or undefined if the YAML doesn't have the journal's shape or reuses an id.
 export function parseJournal(data: unknown): Journal | undefined {
-  return Array.isArray(data) && data.every(isSection) ? data : undefined;
+  if (!Array.isArray(data) || !data.every(isSection)) return undefined;
+  const ids = data.flatMap(({ items }) => items.map((item) => item.id));
+  return new Set(ids).size === ids.length ? data : undefined;
 }
 
 type Fields = Record<string, unknown>;
@@ -100,6 +106,7 @@ function isSection(data: unknown): data is JournalSection {
 function isItem(data: unknown): data is JournalItem {
   return (
     isObject(data) &&
+    Number.isInteger(data.id) &&
     typeof data.title === 'string' &&
     (data.notes === undefined || typeof data.notes === 'string') &&
     (data.done === undefined || typeof data.done === 'boolean')
