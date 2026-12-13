@@ -31,6 +31,18 @@ function evaluate(id: number, label: number, code: string): void {
 
 addEventListener('message', (e: MessageEvent<EvalRequest>) => {
   const request = e.data;
-  if (request.type === 'clear') interpreter.clearResults();
-  else evaluate(request.id, request.label, request.code);
+  switch (request.type) {
+    case 'eval':
+      evaluate(request.id, request.label, request.code);
+      break;
+    case 'clear':
+      interpreter.clearResults();
+      break;
+    case 'restore':
+      interpreter.restore(request.state);
+      return; // the renderer already has this state
+  }
+  // Pushed rather than requested: the renderer saves the session while unloading, when it
+  // can't wait for an answer, and a busy worker couldn't give one anyway.
+  post({ type: 'state', state: interpreter.snapshot() });
 });

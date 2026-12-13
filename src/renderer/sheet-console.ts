@@ -1,6 +1,7 @@
 import { Autocomplete } from './autocomplete';
 import { ConsoleOutput } from './console-output';
 import { InputHistory } from './input-history';
+import type { ConsoleState } from './session';
 import { SheetEvaluator } from './sheet-evaluator';
 
 // One sheet's console: the output log above an input where the user types entries.
@@ -11,12 +12,21 @@ export class SheetConsole {
   private readonly prompt = document.createElement('span');
   private readonly input = document.createElement('textarea');
   private readonly output = new ConsoleOutput();
-  private readonly history = new InputHistory();
+  private readonly history: InputHistory;
   private readonly autocomplete: Autocomplete;
   private readonly evaluator: SheetEvaluator;
+  private readonly onChange: () => void;
 
-  // `id` is unique per sheet (used for element ids); `setTitle` renames the sheet's tab.
-  constructor(id: string, setTitle: (title: string) => void) {
+  // `id` is unique per sheet (used for element ids). `setTitle` renames the sheet's tab;
+  // `onChange` is called when anything snapshot() returns may have changed. `saved`: the state
+  // to start from, from a saved session.
+  constructor(
+    id: string,
+    actions: { setTitle(title: string): void; onChange(): void },
+    saved?: ConsoleState,
+  ) {
+    this.onChange = actions.onChange;
+    this.history = new InputHistory(saved?.history);
     this.element.className = 'console';
     this.prompt.className = 'console-prompt';
     this.prompt.setAttribute('aria-hidden', 'true');
@@ -31,16 +41,31 @@ export class SheetConsole {
     inputRow.append(this.prompt, this.input, this.autocomplete.element);
     this.element.append(this.output.element, inputRow);
 
-    this.evaluator = new SheetEvaluator({
-      onResult: (label, ok, text) => this.output.appendResult(`l${label}`, ok, text),
-      onLog: (level, text) => this.output.appendLog(level, text),
-      onGlobals: (globals) => this.autocomplete.setCompletions(globals),
-      onTitle: setTitle,
-      onClear: () => this.clear(),
-      onExit: () => void window.app.quit(),
-      onRunningChange: (running) => this.showRunning(running),
-    });
+    this.evaluator = new SheetEvaluator(
+      {
+        onResult: (label, ok, text) => {
+          this.output.appendResult(`l${label}`, ok, text);
+          this.onChange();
+        },
+        onLog: (level, text) => {
+          this.output.appendLog(level, text);
+          this.onChange();
+        },
+        onGlobals: (globals) => this.autocomplete.setCompletions(globals),
+        onTitle: actions.setTitle,
+        onClear: () => this.clear(),
+        onExit: () => void window.app.quit(),
+        onRunningChange: (running) => this.showRunning(running),
+        onStateChange: this.onChange,
+      },
+      saved,
+    );
+    if (saved) {
+      this.output.restore(saved.output);
+      this.input.value = saved.draft;
+    }
 
+    this.input.addEventListener('input', this.onChange);
     this.input.addEventListener('keydown', (e) => {
       const action = this.keyAction(e);
       if (action) {
@@ -62,6 +87,15 @@ export class SheetConsole {
 
   dispose(): void {
     this.evaluator.dispose();
+  }
+
+  snapshot(): ConsoleState {
+    return {
+      draft: this.input.value,
+      history: this.history.snapshot(),
+      output: this.output.snapshot(),
+      ...this.evaluator.snapshot(),
+    };
   }
 
   // What a key in the input does, or undefined to let the textarea handle it.
@@ -98,6 +132,7 @@ export class SheetConsole {
     this.input.value = '';
     this.output.appendEntry(code);
     this.evaluator.run(code);
+    this.onChange();
   }
 
   // Shows a history entry in the input, caret at the end. Undefined: nothing further to show.
@@ -106,17 +141,20 @@ export class SheetConsole {
     this.input.value = text;
     this.input.setSelectionRange(text.length, text.length);
     this.autocomplete.hide();
+    this.onChange();
   }
 
   // Ctrl+L or clear(): empties the output and deletes the `l<n>` results.
   private clear(): void {
     this.output.clear();
     this.evaluator.clear();
+    this.onChange();
   }
 
   private stop(): void {
     this.evaluator.stop();
     this.output.appendNotice('Evaluation stopped. Results in this sheet were reset.');
+    this.onChange();
   }
 
   private showRunning(running: boolean): void {

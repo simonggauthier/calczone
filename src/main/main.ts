@@ -1,5 +1,29 @@
 import { app, BrowserWindow, ipcMain, Menu } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
+
+// The autosaved session: the renderer's JSON, stored as-is.
+function sessionPath(): string {
+  return path.join(app.getPath('userData'), 'session.json');
+}
+
+function readSession(): string | null {
+  try {
+    return fs.readFileSync(sessionPath(), 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+// Writes a temporary file and renames it over the session, so a crash mid-write can't leave a
+// truncated one. Synchronous, so the async and the unload saves can't interleave.
+function writeSession(json: unknown): void {
+  if (typeof json !== 'string') throw new TypeError('session must be a string');
+  const file = sessionPath();
+  fs.writeFileSync(`${file}.tmp`, json);
+  fs.renameSync(`${file}.tmp`, file);
+}
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -30,6 +54,16 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 
   ipcMain.handle('app:quit', () => app.quit());
+  ipcMain.handle('session:load', () => readSession());
+  ipcMain.handle('session:save', (_event, json: unknown) => writeSession(json));
+  ipcMain.on('session:save-sync', (event, json: unknown) => {
+    try {
+      writeSession(json);
+    } catch (error) {
+      console.error('Saving the session failed:', error);
+    }
+    event.returnValue = null;
+  });
 
   createWindow();
 

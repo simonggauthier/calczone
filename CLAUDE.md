@@ -17,7 +17,8 @@ No tests or linter. Verify UI changes by driving the app (below).
 src/main/main.ts                 main process (window, menu, lifecycle)
 src/preload/preload.ts           contextBridge API; types in src/shared/api.ts, declared in renderer/global.d.ts
 src/renderer/                    bundled by Vite (vite.config.mts), one class per file
-  renderer.ts                    entry: TabStrip + window shortcuts (Ctrl+T/W/Tab)
+  renderer.ts                    entry: restores the session, TabStrip + window shortcuts (Ctrl+T/W/Tab)
+  session.ts                     session types, parseSession (shape check), SessionAutosave
   tabs.ts                        TabStrip, Tab (title, active state, owns a SheetConsole)
   sheet-console.ts               SheetConsole: builds the console, connects the parts below, input key actions
   sheet-evaluator.ts             SheetEvaluator: the sheet's worker, entry ids/labels, run/clear/stop
@@ -28,7 +29,7 @@ src/renderer/                    bundled by Vite (vite.config.mts), one class pe
   worker/                        evaluator worker (own tsconfig, WebWorker lib)
     eval-worker.ts               entry: evaluate, clear, posts built-ins for autocomplete
     lexer.ts, parser.ts, ast.ts  Lexer (tokens with columns), Parser (Pratt), syntax tree types
-    interpreter.ts               Interpreter: evaluates the tree, keeps l<n> results
+    interpreter.ts               Interpreter: evaluates the tree, keeps l<n> results; snapshot/restore
     sheet-globals.ts             built-in sheet functions (sum, avg, clear, exit)
     format.ts, post.ts           value/error formatting; typed postMessage
 ```
@@ -39,6 +40,7 @@ src/renderer/                    bundled by Vite (vite.config.mts), one class pe
 - Results are stored in `l<n>` per sheet by the `Interpreter`; referencing a failed entry raises `l3 failed: ...`. Each entry has a never-reused `id` (matches the result message) and a `label` (the `n`). Ctrl+L / `clear()` empty the output, delete the results and restart labels at 1. Entries still running then finish silently: evaluation is synchronous, so the worker handles the `clear` after them, and `SheetEvaluator` drops their result messages. Esc terminates and restarts the worker (results reset; numbering continues).
 - Built-ins: add an entry `{ name, params, call }` to `sheetGlobals` in `worker/sheet-globals.ts`. `params` is shown by autocomplete. The argument count is checked unless a param starts with `...`. Arguments arrive as numbers. A built-in that needs the UI posts a message (`title`, `clear`, `exit`): add it to `messages.ts`, `SheetEvaluatorHandlers` and `SheetConsole`. Never name one `l<n>`.
 - Autocomplete: Up/Down pick, Tab/Enter insert `name(` (`name()` if no params), Esc dismisses.
+- Session: autosaved to `<userData>/session.json` (`%APPDATA%/calczone` in dev). It's saved 500 ms after any change (`onChange` callbacks up through `TabStrip`) and synchronously on `beforeunload` (`saveNow` → `sendSync`), then restored on launch. Each tab is a full snapshot: output lines, history, draft, `nextLabel`, and the worker's `InterpreterState`, so nothing is re-evaluated. The worker pushes its state (`state` message) after every eval/clear, because unload can't wait on it. A fresh worker gets `restore` first. New interpreter state (variables, functions) goes in `InterpreterState` (`messages.ts`) and `isConsole` in `session.ts`; bump `version` if old files can't be read. Missing or invalid sessions start a fresh sheet. Main only stores the string (atomic tmp + rename). Delete the file to reset. Driving the app reads and overwrites it: back it up first.
 
 ## Architecture rules
 

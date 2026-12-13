@@ -9,3 +9,13 @@ export interface VersionsApi {
 export interface AppApi {
   quit: () => Promise<void>;
 }
+
+// Session autosave, exposed to the renderer as `window.session`. The session is the renderer's
+// JSON; the main process only stores it (in the user data folder).
+export interface SessionApi {
+  // The saved session, or null if there is none.
+  load: () => Promise<string | null>;
+  save: (json: string) => Promise<void>;
+  // Blocks until written; for saving while the page unloads.
+  saveNow: (json: string) => void;
+}

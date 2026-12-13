@@ -1,3 +1,4 @@
+import type { SessionData, TabData } from './session';
 import { SheetConsole } from './sheet-console';
 
 // A sheet: its tab in the tab bar and its panel holding the console.
@@ -5,13 +6,18 @@ export class Tab {
   readonly element = document.createElement('div');
   readonly panel = document.createElement('section');
   readonly console: SheetConsole;
+  readonly number: number;
   private readonly titleButton = document.createElement('button');
   private readonly closeButton = document.createElement('button');
   private readonly defaultTitle: string;
+  private title = ''; // set by the sheet; '' for the default title
 
   // `number` is the sheet's number for its default title ("Sheet 2") and element ids.
-  constructor(number: number, actions: { activate(): void; close(): void }) {
+  // `onChange` is called when anything snapshot() returns may have changed. `saved`: the sheet
+  // from a saved session.
+  constructor(number: number, actions: { activate(): void; close(): void; onChange(): void }, saved?: TabData) {
     const id = `sheet-${number}`;
+    this.number = number;
     this.defaultTitle = `Sheet ${number}`;
 
     this.element.className = 'tab';
@@ -22,23 +28,26 @@ export class Tab {
     this.closeButton.textContent = '×';
     this.closeButton.title = 'Close tab (Ctrl+W)';
     this.element.append(this.titleButton, this.closeButton);
-    this.setTitle('');
+    this.showTitle(saved?.title ?? '');
 
     this.panel.className = 'tab-panel';
     this.panel.id = id;
     this.panel.setAttribute('role', 'tabpanel');
-    this.console = new SheetConsole(id, (title) => this.setTitle(title));
+    this.console = new SheetConsole(
+      id,
+      {
+        setTitle: (title) => {
+          this.showTitle(title);
+          actions.onChange();
+        },
+        onChange: actions.onChange,
+      },
+      saved?.console,
+    );
     this.panel.append(this.console.element);
 
     this.titleButton.addEventListener('click', actions.activate);
     this.closeButton.addEventListener('click', actions.close);
-  }
-
-  // An empty title (e.g. `title('')` in the sheet) restores the default one.
-  setTitle(title: string): void {
-    title ||= this.defaultTitle;
-    this.titleButton.textContent = title;
-    this.closeButton.setAttribute('aria-label', `Close ${title}`);
   }
 
   setActive(active: boolean): void {
@@ -48,10 +57,22 @@ export class Tab {
     if (active) this.console.focus();
   }
 
+  snapshot(): TabData {
+    return { number: this.number, title: this.title, console: this.console.snapshot() };
+  }
+
   dispose(): void {
     this.element.remove();
     this.panel.remove();
     this.console.dispose();
+  }
+
+  // An empty title (e.g. `title('')` in the sheet) shows the default one.
+  private showTitle(title: string): void {
+    this.title = title;
+    const shown = title || this.defaultTitle;
+    this.titleButton.textContent = shown;
+    this.closeButton.setAttribute('aria-label', `Close ${shown}`);
   }
 }
 
@@ -60,25 +81,27 @@ export class Tab {
 export class TabStrip {
   private readonly bar: HTMLElement;
   private readonly panels: HTMLElement;
+  private readonly onChange: () => void;
   private readonly tabs: Tab[] = [];
   private active: Tab | undefined;
   private opened = 0; // numbers sheets; never reused
 
-  constructor(bar: HTMLElement, panels: HTMLElement) {
+  // `onChange` is called when anything snapshot() returns may have changed.
+  constructor(bar: HTMLElement, panels: HTMLElement, onChange: () => void) {
     this.bar = bar;
     this.panels = panels;
+    this.onChange = onChange;
   }
 
   open(): void {
-    const tab: Tab = new Tab(++this.opened, {
-      activate: () => this.activate(tab),
-      close: () => this.close(tab),
-    });
-    this.tabs.push(tab);
-    this.bar.append(tab.element);
-    this.panels.append(tab.panel);
-    this.activate(tab);
-    this.updateClosable();
+    this.activate(this.add(++this.opened));
+  }
+
+  // Opens the sheets of a saved session. Call on an empty strip, in place of open().
+  restore(session: SessionData): void {
+    this.opened = session.opened;
+    const tabs = session.tabs.map((saved) => this.add(saved.number, saved));
+    this.activate(tabs[session.active]);
   }
 
   // Closes `tab` (the active one by default) and activates its neighbor.
@@ -89,11 +112,13 @@ export class TabStrip {
     tab.dispose();
     if (tab === this.active) this.activate(this.tabs[Math.min(index, this.tabs.length - 1)]);
     this.updateClosable();
+    this.onChange();
   }
 
   activate(tab: Tab): void {
     this.active = tab;
     for (const t of this.tabs) t.setActive(t === tab);
+    this.onChange();
   }
 
   // Activates the tab `step` places after the active one, wrapping around.
@@ -101,6 +126,32 @@ export class TabStrip {
     if (!this.active) return;
     const index = this.tabs.indexOf(this.active);
     this.activate(this.tabs[(index + step + this.tabs.length) % this.tabs.length]);
+  }
+
+  snapshot(): SessionData {
+    return {
+      version: 1,
+      opened: this.opened,
+      active: this.active ? this.tabs.indexOf(this.active) : 0,
+      tabs: this.tabs.map((tab) => tab.snapshot()),
+    };
+  }
+
+  private add(number: number, saved?: TabData): Tab {
+    const tab: Tab = new Tab(
+      number,
+      {
+        activate: () => this.activate(tab),
+        close: () => this.close(tab),
+        onChange: this.onChange,
+      },
+      saved,
+    );
+    this.tabs.push(tab);
+    this.bar.append(tab.element);
+    this.panels.append(tab.panel);
+    this.updateClosable();
+    return tab;
   }
 
   // Hides the close buttons while only one tab is open.

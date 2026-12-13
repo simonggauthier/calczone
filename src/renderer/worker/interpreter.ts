@@ -1,5 +1,6 @@
+import type { InterpreterState } from '../messages';
 import type { BinaryOperator, Expression } from './ast';
-import { formatError } from './format';
+import { format, formatError } from './format';
 import { Lexer } from './lexer';
 import { Parser } from './parser';
 import { findSheetGlobal } from './sheet-globals';
@@ -7,8 +8,8 @@ import { findSheetGlobal } from './sheet-globals';
 // A sheet value. `undefined` is what a built-in with nothing to return gives (e.g. `clear()`).
 export type Value = number | undefined;
 
-// An entry's outcome, kept as `l<label>`.
-type Result = { ok: true; value: Value } | { ok: false; error: unknown };
+// An entry's outcome, kept as `l<label>`. The error is kept formatted, as it's shown.
+type Result = { ok: true; value: Value } | { ok: false; error: string };
 
 // Entry results: `l1`, `l2`, ... (no leading zero).
 const RESULT_NAME = /^l([1-9]\d*)$/;
@@ -24,13 +25,37 @@ export class Interpreter {
       this.results.set(label, { ok: true, value });
       return value;
     } catch (error) {
-      this.results.set(label, { ok: false, error });
+      this.results.set(label, { ok: false, error: formatError(error) });
       throw error;
     }
   }
 
   clearResults(): void {
     this.results.clear();
+  }
+
+  // The results as plain data, for saving the session.
+  snapshot(): InterpreterState {
+    return {
+      results: [...this.results].map(([label, result]) =>
+        result.ok
+          ? { label, ok: true, value: result.value === undefined ? null : format(result.value) }
+          : { label, ok: false, error: result.error },
+      ),
+    };
+  }
+
+  // Replaces the results with saved ones. `format` output parses back exactly (incl. -0, NaN).
+  restore(state: InterpreterState): void {
+    this.results.clear();
+    for (const saved of state.results) {
+      this.results.set(
+        saved.label,
+        saved.ok
+          ? { ok: true, value: saved.value === null ? undefined : Number(saved.value) }
+          : { ok: false, error: saved.error },
+      );
+    }
   }
 
   private evaluateExpression(expression: Expression): Value {
@@ -61,7 +86,7 @@ export class Interpreter {
     const match = RESULT_NAME.exec(name);
     const result = match ? this.results.get(Number(match[1])) : undefined;
     if (result) {
-      if (!result.ok) throw new Error(`${name} failed: ${formatError(result.error)}`);
+      if (!result.ok) throw new Error(`${name} failed: ${result.error}`);
       return result.value;
     }
     if (findSheetGlobal(name)) throw new TypeError(`${name} is a function; call it as ${name}(...)`);

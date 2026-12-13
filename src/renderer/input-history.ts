@@ -1,9 +1,19 @@
 // Previously submitted entries, walked with Up/Down. Position `entries.length` is the draft
 // being typed; it's kept while browsing and restored when walking back down to it.
 export class InputHistory {
-  private readonly entries: string[] = [];
-  private position = 0;
+  private readonly entries: string[];
+  private position: number;
   private draft = '';
+
+  // `entries`: saved history to start from, oldest first.
+  constructor(entries: string[] = []) {
+    this.entries = [...entries];
+    this.position = this.entries.length;
+  }
+
+  snapshot(): string[] {
+    return [...this.entries];
+  }
 
   push(code: string): void {
     if (this.entries.at(-1) !== code) this.entries.push(code);

@@ -1,9 +1,12 @@
 import type { LogLevel } from './messages';
+import type { OutputLine } from './session';
 
 // A sheet's output log: the entries, their results, and console output from the worker.
-// Stays scrolled to the bottom unless the user scrolled up.
+// Stays scrolled to the bottom unless the user scrolled up. Keeps the lines as data too, for
+// saving the session.
 export class ConsoleOutput {
   readonly element = document.createElement('div');
+  private lines: OutputLine[] = [];
 
   constructor() {
     this.element.className = 'console-output';
@@ -12,41 +15,71 @@ export class ConsoleOutput {
 
   // An entry the user submitted. Always scrolls to it.
   appendEntry(code: string): void {
-    this.append('console-entry', code);
+    this.append({ kind: 'entry', text: code });
     this.element.scrollTop = this.element.scrollHeight;
   }
 
   // An entry's outcome, shown as `l3 ← …`; in error style if it threw.
   appendResult(label: string, ok: boolean, text: string): void {
-    this.append(ok ? 'console-result' : 'console-error', text, label);
+    this.append({ kind: 'result', label, ok, text });
   }
 
   appendLog(level: LogLevel, text: string): void {
-    this.append(`console-log console-${level}`, text);
+    this.append({ kind: 'log', level, text });
   }
 
   // A message from the console itself, in error style (e.g. "Evaluation stopped").
   appendNotice(text: string): void {
-    this.append('console-error', text);
+    this.append({ kind: 'notice', text });
   }
 
   clear(): void {
+    this.lines = [];
     this.element.replaceChildren();
   }
 
-  private append(className: string, text: string, label?: string): void {
+  snapshot(): OutputLine[] {
+    return [...this.lines];
+  }
+
+  // Shows saved lines in place of the current ones, scrolled to the bottom.
+  restore(lines: OutputLine[]): void {
+    this.lines = [...lines];
+    this.element.replaceChildren(...lines.map(render));
+    this.element.scrollTop = this.element.scrollHeight;
+  }
+
+  private append(line: OutputLine): void {
     const output = this.element;
     const atBottom = output.scrollHeight - output.scrollTop - output.clientHeight < 4;
-    const line = document.createElement('div');
-    line.className = `console-line ${className}`;
-    if (label) {
-      const labelElement = document.createElement('span');
-      labelElement.className = 'console-label';
-      labelElement.textContent = `${label} ← `;
-      line.append(labelElement);
-    }
-    line.append(text);
-    output.append(line);
+    this.lines.push(line);
+    output.append(render(line));
     if (atBottom) output.scrollTop = output.scrollHeight;
+  }
+}
+
+function render(line: OutputLine): HTMLElement {
+  const element = document.createElement('div');
+  element.className = `console-line ${lineClass(line)}`;
+  if (line.kind === 'result') {
+    const labelElement = document.createElement('span');
+    labelElement.className = 'console-label';
+    labelElement.textContent = `${line.label} ← `;
+    element.append(labelElement);
+  }
+  element.append(line.text);
+  return element;
+}
+
+function lineClass(line: OutputLine): string {
+  switch (line.kind) {
+    case 'entry':
+      return 'console-entry';
+    case 'result':
+      return line.ok ? 'console-result' : 'console-error';
+    case 'log':
+      return `console-log console-${line.level}`;
+    case 'notice':
+      return 'console-error';
   }
 }

@@ -1,4 +1,4 @@
-import type { EvalRequest, EvalWorkerMessage, LogLevel, SheetGlobalInfo } from './messages';
+import type { EvalRequest, EvalWorkerMessage, InterpreterState, LogLevel, SheetGlobalInfo } from './messages';
 
 // What the worker reports back, for the sheet's console to show.
 export interface SheetEvaluatorHandlers {
@@ -12,6 +12,14 @@ export interface SheetEvaluatorHandlers {
   onClear(): void;
   onExit(): void;
   onRunningChange(running: boolean): void;
+  // The worker's state changed (see snapshot()).
+  onStateChange(): void;
+}
+
+// What a sheet's evaluation keeps between entries, for saving the session.
+export interface EvaluatorState {
+  nextLabel: number;
+  interpreter: InterpreterState;
 }
 
 // Runs a sheet's entries in its own Web Worker (worker/eval-worker.ts), so each sheet has its
@@ -20,6 +28,9 @@ export interface SheetEvaluatorHandlers {
 // Each entry gets an `id`, never reused, that matches it to its result message, and a `label`:
 // the n of the `l<n>` its result is stored in. clear() restarts labels at 1, so results of
 // entries still running at that point are dropped (the worker doesn't store them either).
+//
+// The worker sends its state after every change, so snapshot() can answer at once, even while
+// an entry is running.
 export class SheetEvaluator {
   private readonly handlers: SheetEvaluatorHandlers;
   private worker: Worker;
@@ -27,14 +38,25 @@ export class SheetEvaluator {
   private nextLabel = 1;
   private readonly running = new Map<number, number>(); // entry id → label
   private readonly dropped = new Set<number>(); // running entries cleared before their result
+  private interpreterState: InterpreterState = { results: [] };
 
-  constructor(handlers: SheetEvaluatorHandlers) {
+  // `saved`: state from a saved session to start from.
+  constructor(handlers: SheetEvaluatorHandlers, saved?: EvaluatorState) {
     this.handlers = handlers;
     this.worker = this.createWorker();
+    if (saved) {
+      this.nextLabel = saved.nextLabel;
+      this.interpreterState = saved.interpreter;
+      this.post({ type: 'restore', state: saved.interpreter });
+    }
   }
 
   get isRunning(): boolean {
     return this.running.size > 0;
+  }
+
+  snapshot(): EvaluatorState {
+    return { nextLabel: this.nextLabel, interpreter: this.interpreterState };
   }
 
   run(code: string): void {
@@ -58,7 +80,9 @@ export class SheetEvaluator {
     this.worker.terminate();
     this.running.clear();
     this.dropped.clear();
+    this.interpreterState = { results: [] };
     this.handlers.onRunningChange(false);
+    this.handlers.onStateChange();
     this.worker = this.createWorker();
   }
 
@@ -69,7 +93,10 @@ export class SheetEvaluator {
   private createWorker(): Worker {
     // Vite bundles the worker from this exact `new Worker(new URL(...))` form.
     const worker = new Worker(new URL('./worker/eval-worker.ts', import.meta.url));
-    worker.addEventListener('message', (e: MessageEvent<EvalWorkerMessage>) => this.handleMessage(e.data));
+    // Ignore anything a stopped worker had already sent.
+    worker.addEventListener('message', (e: MessageEvent<EvalWorkerMessage>) => {
+      if (worker === this.worker) this.handleMessage(e.data);
+    });
     return worker;
   }
 
@@ -77,6 +104,10 @@ export class SheetEvaluator {
     switch (message.type) {
       case 'result':
         this.handleResult(message.id, message.ok, message.text);
+        break;
+      case 'state':
+        this.interpreterState = message.state;
+        this.handlers.onStateChange();
         break;
       case 'log':
         this.handlers.onLog(message.level, message.text);

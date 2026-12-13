@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AppApi, VersionsApi } from '../shared/api';
+import type { AppApi, SessionApi, VersionsApi } from '../shared/api';
 
 // Expose a minimal, explicit API to the renderer.
 const versions: VersionsApi = {
@@ -15,3 +15,13 @@ const appApi: AppApi = {
 };
 
 contextBridge.exposeInMainWorld('app', appApi);
+
+const sessionApi: SessionApi = {
+  load: () => ipcRenderer.invoke('session:load'),
+  save: (json) => ipcRenderer.invoke('session:save', json),
+  saveNow: (json) => {
+    ipcRenderer.sendSync('session:save-sync', json);
+  },
+};
+
+contextBridge.exposeInMainWorld('session', sessionApi);

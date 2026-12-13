@@ -1,14 +1,17 @@
-// Renderer entry: the tab strip and its window-wide shortcuts.
+// Renderer entry: the tab strip, its window-wide shortcuts, and the session autosave.
 
+import { parseSession, SessionAutosave } from './session';
 import { TabStrip } from './tabs';
 
 const tabs = new TabStrip(
   document.getElementById('tab-bar') as HTMLElement,
   document.getElementById('tab-panels') as HTMLElement,
+  () => autosave.schedule(),
 );
+const autosave = new SessionAutosave(() => tabs.snapshot());
 
 // Ctrl+T opens a sheet, Ctrl+W closes the active one, Ctrl+Tab / Ctrl+Shift+Tab cycle.
-document.addEventListener('keydown', (e) => {
+function handleShortcut(e: KeyboardEvent): void {
   if (e.ctrlKey && !e.altKey && !e.metaKey && e.key === 'Tab') {
     e.preventDefault();
     tabs.cycle(e.shiftKey ? -1 : 1);
@@ -23,6 +26,21 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     tabs.close();
   }
-});
+}
 
-tabs.open();
+// Restores the last session, or starts with one sheet. Shortcuts and the save on unload wait for
+// it, so neither can act on (or save) an empty strip.
+async function start(): Promise<void> {
+  let session;
+  try {
+    session = parseSession(await window.session.load());
+  } catch (error) {
+    console.error('Loading the session failed:', error);
+  }
+  if (session) tabs.restore(session);
+  else tabs.open();
+  document.addEventListener('keydown', handleShortcut);
+  window.addEventListener('beforeunload', () => autosave.flush());
+}
+
+void start();

@@ -36,22 +36,17 @@ The language grows in phases.
 
 ## 5. Session save/load
 
-- **Worker:** new `snapshot`/`restore` requests in `messages.ts` exchange the environment as
-  JSON: variables as data, functions as source.
-- **Renderer:** builds a session object with, per tab, the title, input history, output lines
-  and worker snapshot.
-- **Privileged side:**
-  - `saveSession`/`openSession` in `shared/api.ts`, implemented in preload and declared in
-    `global.d.ts`.
-  - Main handles them with `dialog` + `fs` via `ipcMain.handle`.
-  - File menu items: Open / Save / Save As.
+- **Autosave (done):** the session is saved to `<userData>/session.json` and restored on launch.
+  It's one file for all tabs. Per tab: title, input history, draft, output lines and the worker's
+  `InterpreterState`, restored as a snapshot without replaying. The worker pushes a `state`
+  message after every change, and a fresh worker gets a `restore` request. Variables (phase 2)
+  and functions as source (phase 3) go into `InterpreterState`.
+- **Later:** File menu Open / Save / Save As for named session files (`dialog` + `fs` in main),
+  reusing the same JSON.
 
 ## Open decisions
 
 - Syntax style: math-like (`f(x) = ...`) vs keyword-based (`fn f(x) { ... }`).
 - Exact decimals (`0.1 + 0.2 = 0.3`) vs plain floats.
-- Session format: one file for all tabs, or one per tab.
-- What a session saves: the output log, or only inputs and definitions (replayed on load).
-- Autosave on quit / restore on launch.
 - Error positions: columns currently count from the start of the entry, so they're off for
   multi-line entries. Switch to line:column.
