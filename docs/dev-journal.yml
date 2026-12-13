@@ -202,8 +202,8 @@
             Booleans come from built-in functions with no params, true() and false(), not
             literals or constants (`true` alone is <built-in function true>). Shown and saved as
             the call that makes them, `true()`/`false()`, like lists, so a shown boolean can be
-            typed back in. No conversions: s takes only
-            numbers and n only strings, so s(true) is a TypeError. eq is the only built-in that
+            typed back in. No conversions: s takes only numbers and n only strings, so
+            s(true()) is a TypeError. eq is the only built-in that
             returns a boolean until comparisons (#41) and logical operators (#42). Open: two
             lists whose items differ in type at the same index (list(1) and list("1")), false
             or a TypeError; and a list holding a function. `eq`, `true` and `false` become
