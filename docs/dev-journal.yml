@@ -243,8 +243,11 @@
       notes: >
         Every type comes from a literal (number, string) or a built-in's return type; user
         functions are the exception, so they declare the type of each parameter and the type
-        they return. Types: number, string, function and list (open: `list(number)`, naming the
-        items' type?), then the types built-ins define as they're added.
+        they return. Types: number, string, list, any, function(...) -> ... (with its signature),
+        and void (only returned), then the types built-ins define as they're added. Decided: a
+        list type doesn't name its items' type; at() returns `any`, which annotations can use
+        too. A value typed `any` passes the definition's check and is checked when the code runs,
+        as every value is. Item types (`list(number)`) could come later as their own item.
       tasks:
         - id: 50
           title: Built-ins declare their return types
@@ -255,26 +258,30 @@
         - id: 51
           title: Type annotations on user functions
           notes: >
-            Syntax open, e.g. `f(x: number): number = x^2`. Bump LANGUAGE_VERSION; the migration
+            Syntax decided: `f(x: number) -> number = x^2`, every param typed. A definition
+            without types (`f(x) = x^2`) is a SyntaxError. Bump LANGUAGE_VERSION; the migration
             deletes all saved user functions, and the results and variables holding one.
         - id: 52
           title: Check the body's type when a function is defined
           notes: >
             The body's type, worked out from the parameter types, literals and built-ins' return
-            types, must match the return type, or the definition is a TypeError.
+            types, must match the return type, or the definition is a TypeError. Decided: every
+            name the body uses must exist when it's defined (else a ReferenceError), so it can be
+            checked; the function itself has its declared signature, so it can call itself.
         - id: 53
           title: Check names looked up at call time when called
           notes: >
             The body also uses variables and other user functions (not l<n>, #58), whose types can change
             after the definition: they're checked again when called, also a TypeError.
+            The body is checked again as at its definition, against the names' current types.
         - id: 54
           title: Function types carry their signature
           notes: >
-            `function(number): number`, so calls to a function parameter are checked at
+            `function(number) -> number`, so calls to a function parameter are checked at
             definition too; passing a function whose signature doesn't match is a TypeError.
-            Built-ins get signatures from their parameter and return types (`function(): void`
+            Built-ins get signatures from their parameter and return types (`function() -> void`
             for clear). A variadic built-in marks its last parameter with `...`: sum is
-            `function(...number): number`, and also takes one list of numbers (an overload?).
+            `function(...number) -> number`, and also takes one list of numbers (an overload?).
     - id: 58
       title: Function bodies can't use l<n>
       notes: >
