@@ -301,8 +301,8 @@
         param elsewhere is a SyntaxError. Shown and saved in the source (<user function
         ff(...xs) = sum(xs)>), and autocomplete shows `...xs` like a built-in's. `...` is a
         SyntaxError today, so no saved state holds one: likely no LANGUAGE_VERSION bump. Also
-        for anonymous functions (#23) once they exist ((...xs) => sum(xs)). Open: the syntax
-        (`...xs`, as in JS and the built-ins' params, or something else?).
+        for anonymous functions (#23) once they exist ((...xs) => sum(xs)). Syntax decided:
+        `...xs`, as in JS and the built-ins' params.
 
 - section: Wishes
   items:
