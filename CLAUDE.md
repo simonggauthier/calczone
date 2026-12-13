@@ -19,7 +19,7 @@ Electron + TypeScript desktop app (electron-builder). Tabbed "sheets"; each shee
 - `npm start`: clean, build, launch
 - `npm run build`: tsc for main/preload/shared, then `vite build` for the renderer (into `dist/renderer`)
 - `npm run typecheck`: all three tsconfigs, no emit (tests included)
-- `npm test` / `npm run test:watch`: Vitest unit tests, in Node
+- `npm test` / `npm run test:watch`: Vitest unit and DOM tests, in Node
 - `npm run pack` / `npm run dist`: unpacked app / installers in `release/`
 - `npm run install-local` / `npm run uninstall-local`: pack, then copy the unpacked app to `%LOCALAPPDATA%/Programs/calczone` with a Start Menu shortcut (`scripts/install-local.mjs`, Windows only; fails while calczone runs) / remove both. The user's personal copy: don't uninstall it or kill `calczone.exe` unasked.
 
@@ -28,8 +28,15 @@ No linter. Unit tests (`*.test.ts` next to the code, typechecked with it) cover 
 `worker/test-sheet.ts`), saving and migrating interpreter states, the worker's messages, and the
 renderer's DOM-free parts (`parseSession`, `parseJournal`, which also checks the real journal,
 `InputHistory`). Add cases with every language change; run them before every commit (see Git). Built-ins
-that post (`title`, `clear`, `exit`) need `capturePosts()`: Node has no `postMessage`. The UI has
-no tests yet (#16): verify UI changes by driving the app (below).
+that post (`title`, `clear`, `exit`) need `capturePosts()`: Node has no `postMessage`.
+
+The UI has DOM tests (#32; more to come in #33): a file starting `// @vitest-environment happy-dom`
+builds the renderer classes on a simulated DOM (`tabs.test.ts`: types into `.console-input`,
+dispatches `keydown`, reads `.console-line`). `vi.stubGlobal('Worker', InProcessWorker)`
+(`test-worker.ts`) runs the real `eval-worker.ts` in-process, asynchronously like a real worker; wait
+for results with `vi.waitFor`. Stub what the preload provides (`window.app`, `window.session`).
+An entry that never ends hangs the test (no Esc). No layout, CSS, main, preload or CSP: still drive
+the app (below) to check how a UI change looks and works there.
 
 ## Layout
 
@@ -49,6 +56,7 @@ src/renderer/                    bundled by Vite (vite.config.mts), one class pe
   autocomplete.ts                Autocomplete: suggestion list for built-ins, functions and variables
   messages.ts                    renderer <-> worker message types
   language.ts                    LANGUAGE_VERSION, saved with each sheet's interpreter state
+  test-worker.ts                 InProcessWorker: the real worker run in-process, for DOM tests
   worker/                        evaluator worker (own tsconfig, WebWorker lib)
     eval-worker.ts               entry: evaluate, clear, posts the sheet's names for autocomplete
     lexer.ts, parser.ts, ast.ts  Lexer (tokens with columns), Parser (Pratt), syntax tree types

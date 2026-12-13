@@ -60,14 +60,31 @@
             parts (session and journal parsing, input history).
         - id: 32
           title: Choose how to test the UI
+          done: true
           notes: >
-            Verified so far by driving the app by hand over the Chrome DevTools Protocol. Open:
-            end-to-end tests of the built app (Playwright's Electron support, or the CDP scripts
-            made reusable), or DOM tests of the renderer classes in jsdom/happy-dom with a fake
-            worker and window.session.
+            DOM tests in Vitest, part of `npm test` (so the pre-commit hook runs them): a test
+            file opts in with `// @vitest-environment happy-dom` and builds the renderer classes
+            on a simulated DOM. `InProcessWorker` (test-worker.ts) stands in for Worker and runs
+            the real eval-worker module in-process, so a test types an entry and reads the
+            result, language included; window.app and window.session are stubbed. Chosen over
+            end-to-end tests of the built app as the main layer: milliseconds instead of seconds,
+            no build or window, and nothing touches the dev session. What they can't reach
+            (main, preload, the session file, the CSP, Vite's worker bundling, layout, an entry
+            that never ends) is left to a small end-to-end smoke test (#59). tabs.test.ts is the
+            first file.
         - id: 33
           title: UI tests
-          notes: TabStrip, SheetConsole, Autocomplete, and the session saved and restored.
+          notes: >
+            TabStrip, SheetConsole, Autocomplete, and the session saved and restored, as DOM
+            tests (#32). Esc needs a worker that doesn't answer: InProcessWorker evaluates on
+            the test's thread, so an entry that never ends would hang the test.
+        - id: 59
+          title: End-to-end smoke test of the built app
+          notes: >
+            What DOM tests (#32) can't reach: launch the built app, enter an entry, quit, relaunch,
+            see the sheet restored. Playwright's Electron support, or the CDP scripts made
+            reusable. Needs a user data folder of its own (an argument or env var to main), so
+            it never touches the dev session. Slower: maybe not in the pre-commit hook.
         - id: 34
           title: Run the tests in CI (GitHub Actions)?
     - id: 55
