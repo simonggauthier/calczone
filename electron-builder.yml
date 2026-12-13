@@ -1,0 +1,35 @@
+appId: com.calczone.app
+productName: CalcZone
+copyright: Copyright © 2026 CalcZone
+
+directories:
+  # dist/ is the TypeScript output, so packaged apps go to release/.
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - "!dist/**/*.map"
+  - package.json
+
+win:
+  target:
+    - nsis
+    - portable
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: ${productName}-Setup-${version}.${ext}
+
+portable:
+  artifactName: ${productName}-Portable-${version}.${ext}
+
+mac:
+  target: dmg
+  category: public.app-category.productivity
+
+linux:
+  target: AppImage
+  category: Utility
