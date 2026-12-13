@@ -1,12 +1,13 @@
 {
-  // Renderer (browser page, loaded as a classic <script>). Named tsconfig.json so editors
-  // find it for files in this folder.
+  // Renderer page (bundled by Vite). The evaluator worker has its own config in worker/.
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "module": "esnext",
     "moduleResolution": "bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": []
+    "types": [],
+    "noEmit": true
   },
-  "include": [".", "../shared"]
+  "include": [".", "../shared"],
+  "exclude": ["worker"]
 }

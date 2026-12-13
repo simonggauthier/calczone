@@ -1,0 +1,13 @@
+{
+  // Evaluator worker (bundled by Vite). Worker types instead of DOM, so `window`/`document`
+  // are type errors here.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "WebWorker"],
+    "types": [],
+    "noEmit": true
+  },
+  "include": [".", "../messages.ts"]
+}

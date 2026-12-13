@@ -1,3 +1,5 @@
+import type { EvalRequest, EvalWorkerMessage, SheetGlobalInfo } from './messages';
+
 const tabBar = document.getElementById('tab-bar') as HTMLElement;
 const tabPanels = document.getElementById('tab-panels') as HTMLElement;
 
@@ -158,7 +160,7 @@ function createConsole(panel: HTMLElement, setTitle: (title: string) => void): S
   }
 
   function startWorker(): void {
-    worker = new Worker('eval-worker.js');
+    worker = new Worker(new URL('./worker/eval-worker.ts', import.meta.url));
     worker.addEventListener('message', (e: MessageEvent<EvalWorkerMessage>) => {
       const message = e.data;
       if (message.type === 'log') {
