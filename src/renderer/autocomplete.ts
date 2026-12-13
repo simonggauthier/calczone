@@ -1,7 +1,8 @@
 import type { SheetGlobalInfo } from './messages';
 
-// Suggests sheet functions (built-in and defined) for the identifier being typed in a console input, in a
-// list shown above it. The console sends Up/Down/Tab/Enter/Esc here while `isOpen`.
+// Suggests sheet names (built-ins, and the functions and variables defined in the sheet) for the
+// identifier being typed in a console input, in a list shown above it. The console sends
+// Up/Down/Tab/Enter/Esc here while `isOpen`.
 export class Autocomplete {
   readonly element = document.createElement('ul');
   private readonly input: HTMLTextAreaElement;
@@ -37,7 +38,7 @@ export class Autocomplete {
     this.completions = completions;
   }
 
-  // Shows the functions starting with the word at the caret (but not exactly matching it).
+  // Shows the names starting with the word at the caret (but not exactly matching it).
   update(): void {
     const current = this.wordAtCaret();
     this.matches = current
@@ -63,12 +64,12 @@ export class Autocomplete {
     this.acceptAt(this.selected);
   }
 
-  // Replaces the word being typed with the function name and an opening parenthesis, or with
-  // both parentheses if the function takes no parameters.
+  // Replaces the word being typed with the name: a function's with an opening parenthesis, or
+  // with both if it takes no parameters; a variable's alone.
   private acceptAt(index: number): void {
     const current = this.wordAtCaret();
     const { name, params } = this.matches[index];
-    const text = params.trim() ? `${name}(` : `${name}()`;
+    const text = params === undefined ? name : params.trim() ? `${name}(` : `${name}()`;
     if (current) this.input.setRangeText(text, current.start, this.input.selectionStart, 'end');
     this.hide();
   }
@@ -102,10 +103,13 @@ export class Autocomplete {
     item.id = `${this.element.id}-${index}`;
     item.setAttribute('role', 'option');
     item.setAttribute('aria-selected', String(index === this.selected));
-    const params = document.createElement('span');
-    params.className = 'console-suggestion-params';
-    params.textContent = `(${completion.params})`;
-    item.append(completion.name, params);
+    item.append(completion.name);
+    if (completion.params !== undefined) {
+      const params = document.createElement('span');
+      params.className = 'console-suggestion-params';
+      params.textContent = `(${completion.params})`;
+      item.append(params);
+    }
     // mousedown, not click, so the input keeps focus.
     item.addEventListener('mousedown', (e) => {
       e.preventDefault();

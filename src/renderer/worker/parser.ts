@@ -1,4 +1,4 @@
-import type { BinaryOperator, Entry, Expression, FunctionDefinition } from './ast';
+import type { Assignment, BinaryOperator, Entry, Expression, FunctionDefinition } from './ast';
 import type { Token } from './lexer';
 
 // Binding power of each binary operator; `^` is right-associative. Unary `+`/`-` sit between
@@ -26,17 +26,31 @@ export class Parser {
     this.tokens = tokens;
   }
 
-  // The whole entry: a single expression, or a function definition `f(x, y) = expression`.
+  // The whole entry: a single expression, a function definition `f(x, y) = expression`, or an
+  // assignment `a = expression`.
   parse(): Entry {
     const expression = this.parseExpression(0);
-    const entry = this.at('=') ? this.parseDefinition(expression) : expression;
+    const entry = this.at('=') ? this.parseEquals(expression) : expression;
     if (this.peek().kind !== 'eof') throw this.unexpected(this.peek());
     return entry;
   }
 
+  // At the `=` after what was parsed as an expression: a name to assign, or a call that's the
+  // head of a definition.
+  private parseEquals(head: Expression): FunctionDefinition | Assignment {
+    if (head.kind === 'reference') return this.parseAssignment(head.name);
+    if (head.kind === 'call') return this.parseDefinition(head);
+    throw this.unexpected(this.peek());
+  }
+
+  // At the `=` after `a`.
+  private parseAssignment(name: string): Assignment {
+    this.position++;
+    return { kind: 'assignment', name, value: this.parseExpression(0) };
+  }
+
   // At the `=` after `f(x, y)`, which was parsed as a call: its arguments must be names.
-  private parseDefinition(head: Expression): FunctionDefinition {
-    if (head.kind !== 'call') throw this.unexpected(this.peek());
+  private parseDefinition(head: Extract<Expression, { kind: 'call' }>): FunctionDefinition {
     const params: string[] = [];
     for (const arg of head.args) {
       if (arg.kind !== 'reference') {

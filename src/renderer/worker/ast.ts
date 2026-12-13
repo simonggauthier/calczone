@@ -6,7 +6,8 @@ export type BinaryOperator = '+' | '-' | '*' | '/' | '%' | '^';
 export type Expression =
   | { kind: 'number'; value: number }
   | { kind: 'string'; value: string }
-  // A name on its own: a parameter, an entry result such as `l3`, or a function as a value.
+  // A name on its own: a parameter, an entry result such as `l3`, a variable, or a function as a
+  // value.
   | { kind: 'reference'; name: string; column: number }
   | { kind: 'unary'; operator: UnaryOperator; operand: Expression }
   | { kind: 'binary'; operator: BinaryOperator; left: Expression; right: Expression }
@@ -21,5 +22,12 @@ export interface FunctionDefinition {
   body: Expression;
 }
 
+// `a = expression`: sets a variable.
+export interface Assignment {
+  kind: 'assignment';
+  name: string;
+  value: Expression;
+}
+
 // A whole entry.
-export type Entry = Expression | FunctionDefinition;
+export type Entry = Expression | FunctionDefinition | Assignment;

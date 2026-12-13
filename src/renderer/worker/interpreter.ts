@@ -1,6 +1,6 @@
 import { LANGUAGE_VERSION } from '../language';
 import type { InterpreterState, SheetGlobalInfo } from '../messages';
-import type { BinaryOperator, Entry, Expression, FunctionDefinition } from './ast';
+import type { Assignment, BinaryOperator, Entry, Expression, FunctionDefinition } from './ast';
 import { format, formatError, parseFormatted } from './format';
 import { Lexer } from './lexer';
 import { migrate } from './migrations';
@@ -13,6 +13,9 @@ export type SheetFunction = SheetGlobal | UserFunction;
 
 // A sheet value. `undefined` is what a built-in with nothing to return gives (e.g. `clear()`).
 export type Value = number | string | SheetFunction | undefined;
+
+// What a variable holds: any value but none.
+type Defined = Exclude<Value, undefined>;
 
 // How a function value is shown and saved: `<function title>` for a built-in,
 // `<function f(x) = x^2>` for a user function.
@@ -29,19 +32,19 @@ type Scope = ReadonlyMap<string, Value>;
 const NO_PARAMS: Scope = new Map();
 
 // Evaluates a sheet's entries and keeps their results, so later entries can refer to them, and
-// the functions they define. Types are strict: operands are checked (`number`, `string`, `add`),
-// never converted.
+// the functions and variables they define. Functions and variables share one set of names: a
+// definition replaces a variable of the same name, and an assignment a function. Types are
+// strict: operands are checked (`number`, `string`, `add`), never converted.
 export class Interpreter {
   private readonly results = new Map<number, Result>();
   private readonly functions = new Map<string, UserFunction>();
+  private readonly variables = new Map<string, Defined>();
 
   // Evaluates an entry and stores its value, or what it threw, as `l<label>`. A definition's
-  // value is the function it defines.
+  // value is the function it defines, an assignment's the value it assigns.
   evaluate(code: string, label: number): Value {
     try {
-      const entry = parse(code);
-      const value =
-        entry.kind === 'definition' ? this.define(entry, code.trim()) : this.evaluateExpression(entry, NO_PARAMS);
+      const value = this.evaluateEntry(parse(code), code.trim());
       this.results.set(label, { ok: true, value });
       return value;
     } catch (error) {
@@ -50,19 +53,24 @@ export class Interpreter {
     }
   }
 
-  // Deletes the results and the functions.
+  // Deletes the results, the functions and the variables.
   clear(): void {
     this.results.clear();
     this.functions.clear();
+    this.variables.clear();
   }
 
-  // Built-ins, then the sheet's functions, for autocomplete.
-  functionInfo(): SheetGlobalInfo[] {
+  // Built-ins, then the sheet's functions, then its variables, for autocomplete. A variable
+  // holding a function is suggested as one.
+  completions(): SheetGlobalInfo[] {
     const defined = [...this.functions.values()].map(({ name, params }) => ({ name, params: params.join(', ') }));
-    return [...sheetGlobalInfo(), ...defined];
+    const variables = [...this.variables].map(([name, value]) =>
+      typeof value === 'object' ? { name, params: value.params.join(', ') } : { name },
+    );
+    return [...sheetGlobalInfo(), ...defined, ...variables];
   }
 
-  // The results and functions as plain data, for saving the session.
+  // The results, functions and variables as plain data, for saving the session.
   snapshot(): InterpreterState {
     return {
       language: LANGUAGE_VERSION,
@@ -72,10 +80,12 @@ export class Interpreter {
           : { label, ok: false, error: result.error },
       ),
       functions: [...this.functions.values()].map((fn) => fn.source),
+      variables: [...this.variables].map(([name, value]) => ({ name, value: format(value) })),
     };
   }
 
-  // Replaces the results and functions with saved ones, from any language version up to this one.
+  // Replaces the results, functions and variables with saved ones, from any language version up
+  // to this one.
   restore(saved: InterpreterState): void {
     const state = migrate(saved);
     this.functions.clear();
@@ -87,17 +97,50 @@ export class Interpreter {
         // No longer valid (e.g. a built-in now has its name): dropped.
       }
     }
+    this.variables.clear();
+    for (const { name, value } of state.variables ?? []) {
+      try {
+        checkName(name);
+      } catch {
+        continue; // a built-in now has its name: dropped
+      }
+      // A function value that can't be restored drops the variable too.
+      const restored = restoreValue(value);
+      if (restored.ok && restored.value !== undefined) this.variables.set(name, restored.value);
+    }
     this.results.clear();
     for (const saved of state.results) {
       this.results.set(saved.label, saved.ok ? restoreValue(saved.value) : { ok: false, error: saved.error });
     }
   }
 
+  private evaluateEntry(entry: Entry, source: string): Value {
+    switch (entry.kind) {
+      case 'definition':
+        return this.define(entry, source);
+      case 'assignment':
+        return this.assign(entry);
+      default:
+        return this.evaluateExpression(entry, NO_PARAMS);
+    }
+  }
+
   // Defines (or redefines) a function. Results already holding the old one keep it.
   private define(definition: FunctionDefinition, source: string): UserFunction {
     const fn = userFunction(definition, source);
+    this.variables.delete(fn.name);
     this.functions.set(fn.name, fn);
     return fn;
+  }
+
+  // Sets a variable, which must get a value. If evaluating it fails, the variable keeps its old
+  // value.
+  private assign({ name, value }: Assignment): Defined {
+    checkName(name);
+    const assigned = this.defined(value, NO_PARAMS);
+    this.functions.delete(name);
+    this.variables.set(name, assigned);
+    return assigned;
   }
 
   private evaluateExpression(expression: Expression, scope: Scope): Value {
@@ -129,7 +172,7 @@ export class Interpreter {
   }
 
   // Evaluates an operand, which must have a value.
-  private defined(expression: Expression, scope: Scope): number | string | SheetFunction {
+  private defined(expression: Expression, scope: Scope): Defined {
     const value = this.evaluateExpression(expression, scope);
     if (value === undefined) throw new TypeError(`${describe(expression)} has no value`);
     return value;
@@ -153,8 +196,8 @@ export class Interpreter {
     return value;
   }
 
-  // A parameter, an entry result, or a function as a value, in that order. Functions see only
-  // their own parameters (no closures), and look the rest up when called.
+  // A parameter, an entry result, a variable or a sheet function, or a built-in, in that order.
+  // Functions see only their own parameters (no closures), and look the rest up when called.
   private lookUp(name: string, scope: Scope): Value {
     if (scope.has(name)) return scope.get(name);
     const match = RESULT_NAME.exec(name);
@@ -163,8 +206,8 @@ export class Interpreter {
       if (!result.ok) throw new Error(`${name} failed: ${result.error}`);
       return result.value;
     }
-    const fn = this.functions.get(name) ?? findSheetGlobal(name);
-    if (fn) return fn;
+    const value = this.variables.get(name) ?? this.functions.get(name) ?? findSheetGlobal(name);
+    if (value !== undefined) return value;
     throw new ReferenceError(`${name} is not defined`);
   }
 
@@ -196,10 +239,17 @@ function parse(code: string): Entry {
 function userFunction(definition: FunctionDefinition, source: string): UserFunction {
   const { name, params, body } = definition;
   if (/[\r\n]/.test(source)) throw new SyntaxError('A function definition must be on one line');
-  const reserved = [name, ...params].find((n) => RESULT_NAME.test(n));
+  checkName(name);
+  // Parameters can shadow built-ins, but not results.
+  const reserved = params.find((n) => RESULT_NAME.test(n));
   if (reserved) throw new SyntaxError(`${reserved} is reserved for entry results`);
-  if (findSheetGlobal(name)) throw new SyntaxError(`${name} is a built-in and can't be redefined`);
   return new UserFunction(name, params, body, source);
+}
+
+// Throws if `name` can't be given to a function or variable: it's a result's, or a built-in's.
+function checkName(name: string): void {
+  if (RESULT_NAME.test(name)) throw new SyntaxError(`${name} is reserved for entry results`);
+  if (findSheetGlobal(name)) throw new SyntaxError(`${name} is a built-in and can't be redefined`);
 }
 
 // A user function from its source, for restoring a session.

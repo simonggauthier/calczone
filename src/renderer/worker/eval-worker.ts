@@ -16,7 +16,7 @@ addEventListener('error', (e) => {
 });
 
 const interpreter = new Interpreter();
-post({ type: 'globals', globals: interpreter.functionInfo() });
+post({ type: 'globals', globals: interpreter.completions() });
 
 // Evaluation is synchronous, so a `clear` request can't arrive while an entry is running.
 function evaluate(id: number, label: number, code: string): void {
@@ -43,12 +43,13 @@ addEventListener('message', (e: MessageEvent<EvalRequest>) => {
       interpreter.restore(request.state);
       // A migrated state is new to the renderer, which saves it.
       if (stateVersion(request.state) !== LANGUAGE_VERSION) break;
-      post({ type: 'globals', globals: interpreter.functionInfo() });
+      post({ type: 'globals', globals: interpreter.completions() });
       return; // the renderer already has this state
   }
   // Pushed rather than requested: the renderer saves the session while unloading, when it
   // can't wait for an answer, and a busy worker couldn't give one anyway.
   post({ type: 'state', state: interpreter.snapshot() });
-  // An entry may have defined a function, and clearing deletes them: autocomplete follows.
-  post({ type: 'globals', globals: interpreter.functionInfo() });
+  // An entry may have defined a function or variable, and clearing deletes them: autocomplete
+  // follows.
+  post({ type: 'globals', globals: interpreter.completions() });
 });

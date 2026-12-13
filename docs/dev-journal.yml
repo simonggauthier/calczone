@@ -12,22 +12,25 @@
         Rounded, browser-like tabs on a darker bar, the active one joining the panel; titles
         follow the light/dark theme. The Journal tab reads ⭐ Journal. A "+" button after the
         last tab opens a sheet (Ctrl+T). No hover effects. Other cosmetic changes go in new items.
-    - title: Note taking, written in the language
-      notes: >
-        Priority. Take notes in a sheet, mixed with calculations, but every note is an entry the
-        language accepts: no free-text mode that bypasses the parser. Where notes need more, grow
-        the language to fit them. Ideas: comments (`# ...`) on their own line or after an
-        expression; a string entry shown as prose rather than as JSON; headings or light Markdown
-        inside strings; notes that embed values ("total: {l3}" interpolation, or a built-in);
-        naming a result from its note. Open: the syntax for a note; how it shows in the output
-        (plain text, no result line?); whether it takes an l<n> label; how Up/Down history and
-        autocomplete treat it. Syntax that only makes errors valid needs no migration; anything
-        that changes what a valid entry means bumps LANGUAGE_VERSION.
     - title: Variables (a = 3)
+      done: true
       notes: >
         Phase 2. Variables persist across entries and live in InterpreterState; clear() deletes
         them, Esc keeps them. Autocomplete suggests them (ride on the `globals` message).
-        A variable holding a function is callable.
+        A variable holding a function is callable. An assignment shows its value and takes an
+        l<n>. Variables and user functions share one namespace, last one wins. No language
+        version bump: `a = 3` used to be a SyntaxError.
+    - title: Note taking, written in the language
+      notes: >
+        Take notes in a sheet, mixed with calculations, but every note is an entry the language
+        accepts: no free-text mode that bypasses the parser. Where notes need more, grow the
+        language to fit them. Ideas: comments (`# ...`) on their own line or after an
+        expression; a string entry shown as prose rather than as JSON; headings or light Markdown
+        inside strings; notes that embed values ("total: {l3}" or "total: {a}" interpolation, or
+        a built-in); naming a result from its note. Open: the syntax for a note; how it shows in
+        the output (plain text, no result line?); whether it takes an l<n> label; how Up/Down
+        history and autocomplete treat it. Syntax that only makes errors valid needs no
+        migration; anything that changes what a valid entry means bumps LANGUAGE_VERSION.
     - title: Lists, and bring back range(start, end, step)
       notes: Phase 4. range() existed in the JS version.
     - title: Comparisons, if and loops

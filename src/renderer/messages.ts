@@ -6,8 +6,8 @@ export type EvalRequest =
   // `label` is the entry number shown to the user; the result (or what was thrown) is stored
   // in `l<label>`.
   | { type: 'eval'; id: number; label: number; code: string }
-  // Delete the `l<n>` results and the sheet's functions. Entries still running won't store
-  // their results.
+  // Delete the `l<n>` results and the sheet's functions and variables. Entries still running
+  // won't store their results.
   | { type: 'clear' }
   // Replace the interpreter's state with a saved one. Sent first, to a fresh worker.
   | { type: 'restore'; state: InterpreterState };
@@ -21,6 +21,14 @@ export interface InterpreterState {
   // The sheet's functions, as their definitions (`f(x) = x^2`). Absent in sessions saved
   // before functions existed.
   functions?: string[];
+  // The sheet's variables. Absent in sessions saved before variables existed.
+  variables?: SavedVariable[];
+}
+
+// A variable, its value saved as the console shows it, like a result's.
+export interface SavedVariable {
+  name: string;
+  value: string;
 }
 
 // A stored `l<label>` result. Values are saved as the console shows them (strings quoted), since
@@ -29,11 +37,13 @@ export type SavedResult =
   | { label: number; ok: true; value: string | null } // null: no value (undefined)
   | { label: number; ok: false; error: string }; // formatted, e.g. "TypeError: ..."
 
-// A sheet function (built-in or defined in the sheet), offered as an autocomplete suggestion in
-// the console input.
+// A sheet name (a built-in, or a function or variable defined in the sheet), offered as an
+// autocomplete suggestion in the console input.
 export interface SheetGlobalInfo {
   name: string;
-  params: string; // parameter list, e.g. "...values"; empty if none
+  // Parameter list, e.g. "...values"; empty if none. Absent for a variable that doesn't hold a
+  // function.
+  params?: string;
 }
 
 export type LogLevel = 'log' | 'info' | 'warn' | 'error' | 'debug';
@@ -43,8 +53,8 @@ export type EvalWorkerMessage =
   | { type: 'result'; id: number; ok: boolean; text: string }
   // The interpreter's state, sent after every change so the renderer can save it at any time.
   | { type: 'state'; state: InterpreterState }
-  // The sheet's functions, built-in and defined: sent when the worker starts and after every
-  // change.
+  // The sheet's names (built-ins, its functions and variables): sent when the worker starts and
+  // after every change.
   | { type: 'globals'; globals: SheetGlobalInfo[] }
   // Sheet called title(): rename its tab.
   | { type: 'title'; title: string }

@@ -233,7 +233,7 @@ body {
   max-height: 40vh;
 }
 
-/* Autocomplete list for built-in sheet functions, shown above the input. */
+/* Autocomplete list for sheet names (functions and variables), shown above the input. */
 .console-suggestions {
   position: absolute;
   bottom: 100%;

@@ -17,9 +17,9 @@ joins two strings, and nothing mixes a number with another type (`"a" + 1`, `-"a
 ## Where it stands
 
 Values are numbers, strings, functions (built-in or defined in the sheet) and "no value"
-(`undefined`, from `clear()` / `exit()`). Done: phase 1, single-line functions from phase 3,
-strings and `title()` from phase 4, and autosave from phase 5. Next up: note taking written in
-the language (see Open decisions), then variables (phase 2).
+(`undefined`, from `clear()` / `exit()`). Done: phases 1 and 2, single-line functions from
+phase 3, strings and `title()` from phase 4, and autosave from phase 5. Next up: note taking
+written in the language (see Open decisions), then lists.
 
 ## 1. Arithmetic (done)
 
@@ -30,14 +30,22 @@ the language (see Open decisions), then variables (phase 2).
 - Calls to built-ins: `sum`, `avg`, `clear`, `exit`; later `s`/`n` (number to string and back)
   and `title` with strings. Autocomplete suggests them.
 
-## 2. Variables (next)
+## 2. Variables (done)
 
-- `a = 3`. Variables live in the interpreter's environment and persist across entries.
-- `clear()` deletes variables too, like results and functions: it resets the sheet.
-- Autocomplete also suggests variables. The worker already re-sends the function list
-  (`globals`) after every entry; variables can ride on it.
+- `a = 3`. Variables live in the interpreter and persist across entries. The entry shows the
+  assigned value and takes an `l<n>` like any other. The value must exist (`a = exit()` is a
+  `TypeError`); if evaluating it fails, the variable keeps its old value.
+- Variables and user functions share one set of names, last one wins: `f = 3` replaces a
+  function `f`, and `f(x) = ...` a variable `f`. Results holding the old value keep it. Names
+  can't be built-ins or `l<n>`.
+- `clear()` deletes variables too, like results and functions: it resets the sheet. Esc keeps
+  them.
+- Autocomplete suggests variables (by name alone, or as `g(` if one holds a function). They ride
+  on the `globals` message.
 - Function bodies look variables up at call time, like everything else outside their
-  parameters. A variable holding a function is callable, as parameters and `l<n>` already are.
+  parameters. A variable holding a function is callable (`g = sum`, then `g(1, 2)`).
+- Saved in `InterpreterState.variables`, values formatted as results are. No language version
+  bump: `a = 3` used to be a `SyntaxError`, so nothing saved reads differently.
 
 ## 3. User functions (single-line done)
 
@@ -48,8 +56,8 @@ the language (see Open decisions), then variables (phase 2).
   value is the function, shown as `<function f(x) = x^2 + 1>`. Redefining replaces it (results
   holding the old one keep it). Names can't be built-ins or `l<n>`. Functions take any values,
   functions included: `twice(f, x) = f(f(x))`, then `twice(sq, 3)`.
-- Functions see their parameters only, with no closures; other names (`l<n>`, functions,
-  built-ins) are looked up when called. A function is then fully described by its source text,
+- Functions see their parameters only, with no closures; other names (`l<n>`, variables,
+  functions, built-ins) are looked up when called. A function is then fully described by its source text,
   which is how sessions save it. `clear()` deletes functions;
   Esc keeps them.
 - Recursion works but can't stop without `if` (phase 4): it ends in a `RangeError`.
@@ -73,15 +81,16 @@ the language (see Open decisions), then variables (phase 2).
   It's one file for all tabs. Per tab: title, input history, draft, output lines and the worker's
   `InterpreterState`, restored as a snapshot without replaying. The worker pushes a `state`
   message after every change, and a fresh worker gets a `restore` request. Results are saved
-  as the console shows them (built-in function values by name). Variables (phase 2) and user
-  functions as source (phase 3) go into `InterpreterState`.
+  as the console shows them (built-in function values by name). Variables (phase 2, values
+  formatted the same way) and user functions as source (phase 3) go into `InterpreterState`.
 - **Language versioning (done):** each saved `InterpreterState` records the `language` version it
   was written in (`LANGUAGE_VERSION`, currently 1; absent in older saves, which are 1). On
   restore, the worker runs migrations from that version up to the current one. A session from
   a newer version can't be read: it's set aside as `session-unreadable-<time>.json`, as a corrupt
-  one is, and a fresh sheet opens. Breaking changes in the phases above (`a = 3`, keywords like
-  `if`, a different syntax for multi-line functions) bump the version and add a migration for
-  saved function sources and results. Input history and output lines are kept as text and
+  one is, and a fresh sheet opens. Breaking changes in the phases above (keywords like `if`, a
+  different syntax for multi-line functions) bump the version and add a migration for saved
+  function sources, variables and results. Syntax that only makes former errors valid (as
+  `a = 3` did) needs none. Input history and output lines are kept as text and
   never migrated.
 - **Later:** File menu Open / Save / Save As for named session files (`dialog` + `fs` in main),
   reusing the same JSON.
