@@ -303,6 +303,23 @@
         SyntaxError today, so no saved state holds one: likely no LANGUAGE_VERSION bump. Also
         for anonymous functions (#23) once they exist ((...xs) => sum(xs)). Syntax decided:
         `...xs`, as in JS and the built-ins' params.
+    - id: 69
+      title: ai(prompt) asks a configured LLM, returns its response as a string
+      notes: >
+        A built-in (takes: 'string') that sends the prompt to the configured LLM and returns its
+        response as a string, for now (later maybe lists, or rich results, #9). The request goes
+        through main (ipcMain.handle), like HTTP requests (#49): the sandboxed renderer and
+        worker can't reach the network, and the CSP stays 'self'. Open: evaluation is
+        synchronous in the worker, and this call isn't: make the interpreter async, or block
+        the worker until main answers (SharedArrayBuffer + Atomics.wait needs cross-origin
+        isolation)? #49 needs the same. Esc should cancel the request. Configuration: which
+        provider and model, where the API key lives (in main, encrypted with safeStorage, never
+        in the session), and how it's set (a settings dialog, a config file, a built-in?).
+        Errors: no configuration, network or API failure, refusal (which error names?). The
+        result is saved as a string like any other, so restoring a session never calls the LLM
+        again; live preview (#17) must never call it. `ai` becomes a built-in name: bump
+        LANGUAGE_VERSION, and the migration drops the sheet's functions and variables named
+        `ai`, as #4 did for its names.
 
 - section: Wishes
   items:
