@@ -1,0 +1,36 @@
+# CalcZone dev journal: next features and wishes. Shown read-only in the app's Journal tab, in
+# this order. Bundled at build time (vite.config.mts parses it), so rebuild after editing.
+#
+# Each section has `items`; an item has a `title`, optional `notes` and optional `done: true`.
+# Write long notes as folded blocks (`notes: >`): the app wraps them to the window.
+
+- section: Next
+  items:
+    - title: Variables (a = 3)
+      notes: >
+        Phase 2. Variables persist across entries and live in InterpreterState; clear() deletes
+        them, Esc keeps them. Autocomplete suggests them (ride on the `globals` message).
+        A variable holding a function is callable.
+    - title: Lists, and bring back range(start, end, step)
+      notes: Phase 4. range() existed in the JS version.
+    - title: Comparisons, if and loops
+      notes: >
+        Lets recursion stop. Esc already stops a runaway loop by terminating the worker.
+        New keywords bump LANGUAGE_VERSION, with a migration.
+    - title: Multi-line function bodies
+      notes: Keep `f(x) = ...` or switch to a keyword form (`fn f(x) { ... }`)? Still open.
+    - title: File > Open / Save / Save As for named session files
+      notes: dialog + fs in main, reusing the session JSON.
+    - title: Error positions as line:column
+      notes: Columns count from the start of the entry, so they're off for multi-line entries.
+
+- section: Wishes
+  items:
+    - title: Exact decimals (0.1 + 0.2 = 0.3)
+      notes: Instead of plain floats. Undecided.
+    - title: Call any expression, not just a name ((l3)(1))
+    - title: An app icon
+    - title: Signed builds
+    - title: Test the Mac and Linux targets
+    - title: Automated tests
+      notes: There are none yet; changes are verified by driving the app.

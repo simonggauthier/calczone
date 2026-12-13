@@ -1,6 +1,15 @@
 # CalcZone
 
-Electron + TypeScript desktop app (electron-builder). Tabbed "sheets"; each sheet is a console for CalcZone's own small language that prints results under the input. The language grows in phases; see `docs/language-roadmap.md`.
+Electron + TypeScript desktop app (electron-builder). Tabbed "sheets"; each sheet is a console for CalcZone's own small language that prints results under the input. The language grows in phases; see `docs/language-roadmap.md`. The next features and wishes are kept in `docs/dev-journal.yml`, which the app shows in its Journal tab.
+
+## Dev journal
+
+`docs/dev-journal.yml` drives development: it's the list of what to build next.
+
+- When the user names a next feature or a wish, add it to the journal: to `Next` for planned features, to `Wishes` for maybe-somedays. Use a short `title` and put details and open questions in `notes` (folded `>`). Do this even when it isn't being built right away.
+- When choosing what to work on, or asked "what's next", go by `Next`, in order, from the top.
+- When building a journal item, follow its notes. When it's done, mark it `done: true` in the same commit. If the plan changed while building it, update its notes, or the other items it affects.
+- Keep `docs/language-roadmap.md` consistent with the journal for language features.
 
 ## Commands
 
@@ -20,6 +29,8 @@ src/renderer/                    bundled by Vite (vite.config.mts), one class pe
   renderer.ts                    entry: restores the session, TabStrip + window shortcuts (Ctrl+T/W/Tab)
   session.ts                     session types, parseSession (shape check), SessionAutosave
   tabs.ts                        TabStrip, Tab (title, active state, owns a SheetConsole)
+  journal-tab.ts                 JournalTab: the read-only dev journal (docs/dev-journal.yml); parseJournal
+  yml.d.ts                       types *.yml imports as unknown
   sheet-console.ts               SheetConsole: builds the console, connects the parts below, input key actions
   sheet-evaluator.ts             SheetEvaluator: the sheet's worker, entry ids/labels, run/clear/stop
   console-output.ts              ConsoleOutput: the output log
@@ -46,6 +57,7 @@ src/renderer/                    bundled by Vite (vite.config.mts), one class pe
 - User functions: `f(x, y) = expression`, one line (the parser reads a call followed by `=`). The entry's value is the `UserFunction`, shown and saved with its trimmed source: `<function f(x) = x^2>`. The body sees only its parameters (no closures); everything else (`l<n>`, functions, built-ins) is looked up at call time, in the order parameter, result, user function, built-in. Arguments can be any value, functions included, and any name holding a function can be called (`l3(2)`, `g(x)` with a parameter `g`). Redefining replaces the function; results holding the old one keep it. Names can't be built-ins or `l<n>`. The interpreter keeps them by name, saved as sources in `InterpreterState.functions` (optional, for older sessions). `clear()` deletes them; Esc keeps them (`stop()` restores them into the new worker). The worker re-sends `globals` (built-ins + user functions) after each eval, clear and restore, for autocomplete. Without `if`, recursion can't stop: it ends in `RangeError: Maximum call stack size exceeded`.
 - Results are stored in `l<n>` per sheet by the `Interpreter`; referencing a failed entry raises `l3 failed: ...`. Each entry has a never-reused `id` (matches the result message) and a `label` (the `n`). Ctrl+L / `clear()` empty the output, delete the results and functions, and restart labels at 1. Entries still running then finish silently: evaluation is synchronous, so the worker handles the `clear` after them, and `SheetEvaluator` drops their result messages. Esc terminates and restarts the worker (results reset, functions kept; numbering continues).
 - Built-ins: add an entry `{ name, params, call }` to `sheetGlobals` in `worker/sheet-globals.ts`. `params` is shown by autocomplete. The argument count is checked unless a param starts with `...`. Arguments arrive as numbers, or as strings if the entry has `takes: 'string'`; the interpreter rejects other types. A built-in that needs the UI posts a message (`title`, `clear`, `exit`): add it to `messages.ts`, `SheetEvaluatorHandlers` and `SheetConsole`. Never name one `l<n>`.
+- Journal tab: always first, can't be closed (Ctrl+W ignores it), read-only, and not part of the session; Ctrl+Tab cycles through it. It shows `docs/dev-journal.yml` (sections of items: `title`, optional `notes`, optional `done`), which a Vite plugin in `vite.config.mts` parses at build time (a YAML error fails the build), so rebuild after editing. While it's active, the session saves the last active sheet as `active`. See "Dev journal" for how it's maintained.
 - Autocomplete: Up/Down pick, Tab/Enter insert `name(` (`name()` if no params), Esc dismisses. Nothing is suggested inside a string literal.
 - Session: autosaved to `<userData>/session.json` (`%APPDATA%/calczone` in dev). It's saved 500 ms after any change (`onChange` callbacks up through `TabStrip`) and synchronously on `beforeunload` (`saveNow` → `sendSync`), then restored on launch. Each tab is a full snapshot: output lines, history, draft, `nextLabel`, and the worker's `InterpreterState`, so nothing is re-evaluated. The worker pushes its state (`state` message) after every eval/clear, because unload can't wait on it. A fresh worker gets `restore` first. New interpreter state (e.g. variables) goes in `InterpreterState` (`messages.ts`) and `isConsole` in `session.ts`. Each `InterpreterState` carries the `language` version it was written in (absent = 1). When a language change makes saved states read differently or fail (syntax, reserved names, `format` output, function semantics), bump `LANGUAGE_VERSION` (`language.ts`) and add a migration to `MIGRATIONS` (`worker/migrations.ts`, plain data, never the current parser on old syntax). `restore` migrates, and the worker then posts the upgraded state so it gets saved. The session's `version` is only for the file's shape. A missing session starts a fresh sheet. One that can't be read (corrupt, invalid, or from a newer language) is first renamed to `session-unreadable-<time>.json` (`window.session.setAside`), so it isn't overwritten. Main only stores the string (atomic tmp + rename). Delete the file to reset. Driving the app reads and overwrites it: back it up first.
 
@@ -54,7 +66,7 @@ src/renderer/                    bundled by Vite (vite.config.mts), one class pe
 - Keep `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true` and the strict CSP (`'self'` only, no inline, no `'unsafe-eval'`).
 - Privileged features: type in `shared/api.ts`, implement in preload, declare in `global.d.ts`; Node/OS work goes in main via `ipcMain.handle`. The sandboxed preload can only `require('electron')` (`import type` is fine).
 - Entries are interpreted, never run as JavaScript (no `eval`). They're evaluated only in the worker, so a long evaluation can't freeze the UI and Esc can stop it. The worker sends back only strings.
-- Vite config: `base: './'` (the app loads over `file://`), worker `format: 'iife'`. The worker must be created as `new Worker(new URL('./worker/eval-worker.ts', import.meta.url))` for Vite to bundle it.
+- Vite config: `base: './'` (the app loads over `file://`), worker `format: 'iife'`, and a plugin that imports `*.yml` as parsed data (with the `yaml` devDependency). The worker must be created as `new Worker(new URL('./worker/eval-worker.ts', import.meta.url))` for Vite to bundle it.
 - tsconfigs extend `tsconfig.base.json`: root (main/preload/shared, Node, `nodenext`, emits), `src/renderer` (DOM, noEmit), `src/renderer/worker` (WebWorker, noEmit). TypeScript is v7: use `nodenext`/`bundler`, not `node10`.
 
 ## Gotchas

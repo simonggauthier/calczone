@@ -79,6 +79,58 @@ body {
   padding: 16px;
 }
 
+/* The journal tab has no close button; pad its title as the close button would. */
+.tab:not(:has(.tab-close)) .tab-title {
+  padding-right: 16px;
+}
+
+/* The dev journal: next features and wishes, read-only. */
+.journal {
+  font-size: 0.85rem;
+  outline: none;
+}
+
+.journal h2 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.journal h2:not(:first-child) {
+  margin-top: 18px;
+}
+
+.journal ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journal li {
+  padding: 4px 0;
+  border-bottom: 1px solid color-mix(in srgb, CanvasText 8%, transparent);
+}
+
+.journal li.done {
+  opacity: 0.5;
+}
+
+.journal-marker {
+  display: inline-block;
+  width: 1.5em;
+  opacity: 0.6;
+}
+
+.journal-notes {
+  margin: 2px 0 0 1.5em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: color-mix(in srgb, CanvasText 70%, Canvas);
+}
+
+.journal-error {
+  color: #d33;
+}
+
 .console {
   display: flex;
   flex-direction: column;

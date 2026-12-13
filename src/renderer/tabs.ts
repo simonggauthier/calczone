@@ -1,3 +1,4 @@
+import { JournalTab } from './journal-tab';
 import type { SessionData, TabData } from './session';
 import { SheetConsole } from './sheet-console';
 
@@ -76,14 +77,16 @@ export class Tab {
   }
 }
 
-// The open sheets: tab buttons in `bar`, their panels in `panels`. One is always active, and
-// the last remaining one can't be closed.
+// The open sheets: tab buttons in `bar`, their panels in `panels`, after the always-open
+// journal tab. One tab is always active, and the last remaining sheet can't be closed.
 export class TabStrip {
   private readonly bar: HTMLElement;
   private readonly panels: HTMLElement;
   private readonly onChange: () => void;
-  private readonly tabs: Tab[] = [];
-  private active: Tab | undefined;
+  private readonly journal: JournalTab;
+  private readonly tabs: Tab[] = []; // the sheets
+  private active: Tab | JournalTab | undefined;
+  private lastSheet: Tab | undefined; // the active sheet, or the last one active; saved as active
   private opened = 0; // numbers sheets; never reused
 
   // `onChange` is called when anything snapshot() returns may have changed.
@@ -91,6 +94,10 @@ export class TabStrip {
     this.bar = bar;
     this.panels = panels;
     this.onChange = onChange;
+    this.journal = new JournalTab(() => this.activate(this.journal));
+    this.journal.setActive(false);
+    bar.append(this.journal.element);
+    panels.append(this.journal.panel);
   }
 
   open(): void {
@@ -104,35 +111,41 @@ export class TabStrip {
     this.activate(tabs[session.active]);
   }
 
-  // Closes `tab` (the active one by default) and activates its neighbor.
+  // Closes sheet `tab` (the active one by default) and activates its neighbor. The journal
+  // can't be closed.
   close(tab = this.active): void {
-    if (!tab || this.tabs.length === 1) return;
+    if (!(tab instanceof Tab) || this.tabs.length === 1) return;
     const index = this.tabs.indexOf(tab);
     this.tabs.splice(index, 1);
     tab.dispose();
-    if (tab === this.active) this.activate(this.tabs[Math.min(index, this.tabs.length - 1)]);
+    const neighbor = this.tabs[Math.min(index, this.tabs.length - 1)];
+    if (tab === this.lastSheet) this.lastSheet = neighbor;
+    if (tab === this.active) this.activate(neighbor);
     this.updateClosable();
     this.onChange();
   }
 
-  activate(tab: Tab): void {
+  activate(tab: Tab | JournalTab): void {
     this.active = tab;
+    if (tab instanceof Tab) this.lastSheet = tab;
+    this.journal.setActive(tab === this.journal);
     for (const t of this.tabs) t.setActive(t === tab);
     this.onChange();
   }
 
-  // Activates the tab `step` places after the active one, wrapping around.
+  // Activates the tab `step` places after the active one, wrapping around. The journal is first.
   cycle(step: number): void {
     if (!this.active) return;
-    const index = this.tabs.indexOf(this.active);
-    this.activate(this.tabs[(index + step + this.tabs.length) % this.tabs.length]);
+    const all = [this.journal, ...this.tabs];
+    const index = all.indexOf(this.active);
+    this.activate(all[(index + step + all.length) % all.length]);
   }
 
   snapshot(): SessionData {
     return {
       version: 1,
       opened: this.opened,
-      active: this.active ? this.tabs.indexOf(this.active) : 0,
+      active: this.lastSheet ? this.tabs.indexOf(this.lastSheet) : 0,
       tabs: this.tabs.map((tab) => tab.snapshot()),
     };
   }

@@ -19,7 +19,8 @@
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "yaml": "^2.9.1"
   },
   "author": "CalcZone"
 }
