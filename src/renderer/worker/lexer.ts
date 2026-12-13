@@ -7,7 +7,7 @@ export type Token =
 
 export const NUMBER = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
 const IDENTIFIER = /[A-Za-z_]\w*/y;
-const PUNCTUATION = '+-*/%^(),';
+const PUNCTUATION = '+-*/%^(),=';
 
 // String escapes: JSON's, which is how results show strings, so a shown string can be typed
 // back in. Plus `\uXXXX`.

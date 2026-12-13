@@ -67,8 +67,9 @@ const sheetGlobals: SheetGlobal[] = [
       return title;
     },
   },
-  // Clears the sheet's output and its l<n> results, like Ctrl+L; numbering restarts at l1.
-  // The renderer does the clearing, so the calling entry's own result is dropped too.
+  // Clears the sheet's output, its l<n> results and its functions, like Ctrl+L; numbering
+  // restarts at l1. The renderer does the clearing, so the calling entry's own result is
+  // dropped too.
   {
     name: 'clear',
     params: [],

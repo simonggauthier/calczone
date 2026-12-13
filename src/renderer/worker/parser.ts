@@ -1,4 +1,4 @@
-import type { BinaryOperator, Expression } from './ast';
+import type { BinaryOperator, Entry, Expression, FunctionDefinition } from './ast';
 import type { Token } from './lexer';
 
 // Binding power of each binary operator; `^` is right-associative. Unary `+`/`-` sit between
@@ -26,11 +26,27 @@ export class Parser {
     this.tokens = tokens;
   }
 
-  // The whole entry must be a single expression.
-  parse(): Expression {
+  // The whole entry: a single expression, or a function definition `f(x, y) = expression`.
+  parse(): Entry {
     const expression = this.parseExpression(0);
+    const entry = this.at('=') ? this.parseDefinition(expression) : expression;
     if (this.peek().kind !== 'eof') throw this.unexpected(this.peek());
-    return expression;
+    return entry;
+  }
+
+  // At the `=` after `f(x, y)`, which was parsed as a call: its arguments must be names.
+  private parseDefinition(head: Expression): FunctionDefinition {
+    if (head.kind !== 'call') throw this.unexpected(this.peek());
+    const params: string[] = [];
+    for (const arg of head.args) {
+      if (arg.kind !== 'reference') {
+        throw new SyntaxError(`Expected parameter names in ${head.name}() at column ${head.column}`);
+      }
+      if (params.includes(arg.name)) throw new SyntaxError(`Duplicate parameter '${arg.name}' at column ${arg.column}`);
+      params.push(arg.name);
+    }
+    this.position++;
+    return { kind: 'definition', name: head.name, params, body: this.parseExpression(0) };
   }
 
   private parseExpression(minPrecedence: number): Expression {

@@ -2,11 +2,14 @@
 // strings back.
 
 import type { Value } from './interpreter';
+import { UserFunction } from './user-function';
 
 // Strings are shown quoted and escaped as JSON, which is also valid sheet syntax. A function
-// value (a built-in) is shown as `<function title>`.
+// value is shown as `<function title>` for a built-in, with its definition for a user function:
+// `<function f(x) = x^2>`.
 export function format(value: Value): string {
   if (value === undefined) return 'undefined';
+  if (value instanceof UserFunction) return `<function ${value.source}>`;
   if (typeof value === 'object') return `<function ${value.name}>`;
   if (typeof value === 'string') return JSON.stringify(value);
   return Object.is(value, -0) ? '-0' : String(value);

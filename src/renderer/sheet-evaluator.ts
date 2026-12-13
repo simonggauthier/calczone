@@ -5,7 +5,7 @@ export interface SheetEvaluatorHandlers {
   // An entry finished: `ok` is false if it threw. `label` is the n of its `l<n>`.
   onResult(label: number, ok: boolean, text: string): void;
   onLog(level: LogLevel, text: string): void;
-  // The built-in sheet functions, once per worker start.
+  // The sheet's functions, built-in and defined: on worker start and whenever they may change.
   onGlobals(globals: SheetGlobalInfo[]): void;
   onTitle(title: string): void;
   // The sheet called clear().
@@ -74,16 +74,17 @@ export class SheetEvaluator {
     this.post({ type: 'clear' });
   }
 
-  // Terminating is the only way to interrupt a busy worker; the sheet's globals are lost with
-  // it. Labels keep counting.
+  // Terminating is the only way to interrupt a busy worker; the sheet's results are lost with
+  // it, but its functions are given to the new one. Labels keep counting.
   stop(): void {
     this.worker.terminate();
     this.running.clear();
     this.dropped.clear();
-    this.interpreterState = { results: [] };
+    this.interpreterState = { results: [], functions: this.interpreterState.functions };
     this.handlers.onRunningChange(false);
     this.handlers.onStateChange();
     this.worker = this.createWorker();
+    this.post({ type: 'restore', state: this.interpreterState });
   }
 
   dispose(): void {

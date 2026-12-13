@@ -112,7 +112,8 @@ function isConsole(data: unknown): data is ConsoleState {
     isCount(data.nextLabel) &&
     data.nextLabel > 0 &&
     isObject(data.interpreter) &&
-    isArrayOf(data.interpreter.results, isSavedResult)
+    isArrayOf(data.interpreter.results, isSavedResult) &&
+    (data.interpreter.functions === undefined || isArrayOf(data.interpreter.functions, isString))
   );
 }
 

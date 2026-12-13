@@ -6,9 +6,20 @@ export type BinaryOperator = '+' | '-' | '*' | '/' | '%' | '^';
 export type Expression =
   | { kind: 'number'; value: number }
   | { kind: 'string'; value: string }
-  // A name on its own: an entry result such as `l3`, or a built-in as a function value.
+  // A name on its own: a parameter, an entry result such as `l3`, or a function as a value.
   | { kind: 'reference'; name: string; column: number }
   | { kind: 'unary'; operator: UnaryOperator; operand: Expression }
   | { kind: 'binary'; operator: BinaryOperator; left: Expression; right: Expression }
-  // A function call such as `sum(1, 2)`, or `l3(1, 2)` if `l3` holds a function.
+  // A function call such as `sum(1, 2)`, or `l3(1, 2)` if `l3` (or a parameter) holds a function.
   | { kind: 'call'; name: string; args: Expression[]; column: number };
+
+// `f(x, y) = x * y`: defines a function whose body is one expression.
+export interface FunctionDefinition {
+  kind: 'definition';
+  name: string;
+  params: string[];
+  body: Expression;
+}
+
+// A whole entry.
+export type Entry = Expression | FunctionDefinition;

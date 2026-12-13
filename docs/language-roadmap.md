@@ -10,39 +10,59 @@ The language grows in phases.
 **Strict types, in every phase.** No implicit conversions: an operator only works on the types
 it's defined for, and anything else is a `TypeError`. Arithmetic is between numbers only, `+`
 joins two strings, and nothing mixes a number with another type (`"a" + 1`, `-"a"`,
-`sum("2")` all throw). New types (lists) and operators (comparisons) follow the same rule.
-Conversions are explicit built-ins: `s(3)` is `"3"`, `n("3")` is `3`.
+`sum("2")` all throw). Functions mix with nothing either (`sum + 1`, `s(sum)` throw). New types
+(lists) and operators (comparisons) follow the same rule. Conversions are explicit built-ins:
+`s(3)` is `"3"`, `n("3")` is `3`.
+
+## Where it stands
+
+Values are numbers, strings, functions (built-in or defined in the sheet) and "no value"
+(`undefined`, from `clear()` / `exit()`). Done: phase 1, single-line functions from phase 3,
+strings and `title()` from phase 4, and autosave from phase 5. Next up: variables (phase 2).
 
 ## 1. Arithmetic (done)
 
 - Number literals (`3`, `.5`, `1e3`). Values are plain floats (JS numbers).
 - `+ - * / % ^` and parentheses. `^` is right-associative and binds tighter than unary minus
   (`-2^2 = -4`).
-- `l<n>` references to earlier results.
-- Calls to built-ins: `sum`, `avg`, `clear`, `exit`, and `s`/`n` (number to string and back, added with strings).
+- `l<n>` references to earlier results. Referencing a failed entry throws `l3 failed: ...`.
+- Calls to built-ins: `sum`, `avg`, `clear`, `exit`; later `s`/`n` (number to string and back)
+  and `title` with strings. Autocomplete suggests them.
 
-## 2. Variables
+## 2. Variables (next)
 
 - `a = 3`. Variables live in the interpreter's environment and persist across entries.
-- `clear()` resets results only.
-- Autocomplete also suggests user-defined names. It will need a message from the worker when
-  names change.
+- `clear()` deletes variables too, like results and functions: it resets the sheet.
+- Autocomplete also suggests variables. The worker already re-sends the function list
+  (`globals`) after every entry; variables can ride on it.
+- Function bodies look variables up at call time, like everything else outside their
+  parameters. A variable holding a function is callable, as parameters and `l<n>` already are.
 
-## 3. User functions
+## 3. User functions (single-line done)
 
-- `f(x) = x^2 + 1`.
-- Functions see their parameters and globals only, with no closures. A function is then fully
-  described by its source text, which keeps serialization trivial.
-- Built-ins are already values: `title` (no parentheses) is `<function title>`, and an `l<n>`
-  holding one can be called (`l3("Budget")`). User functions can be values the same way.
+- **Function values (done):** a built-in named without parentheses (`title`) is a function
+  value, shown and saved as `<function title>`. Any name holding a function can be called
+  (`l3("Budget")`, or a parameter), with the same argument checks as a direct call.
+- **Single-line functions (done):** `f(x) = x^2 + 1`, one expression on one line. The entry's
+  value is the function, shown as `<function f(x) = x^2 + 1>`. Redefining replaces it (results
+  holding the old one keep it). Names can't be built-ins or `l<n>`. Functions take any values,
+  functions included: `twice(f, x) = f(f(x))`, then `twice(sq, 3)`.
+- Functions see their parameters only, with no closures; other names (`l<n>`, functions,
+  built-ins) are looked up when called. A function is then fully described by its source text,
+  which is how sessions save it. `clear()` deletes functions;
+  Esc keeps them.
+- Recursion works but can't stop without `if` (phase 4): it ends in a `RangeError`.
+- Only a name can be called (`sum(...)`, `l3(...)`), not any expression (`(l3)(1)`).
+- **Later:** multi-line bodies, once there are statements to put in them.
 
 ## 4. Strings and lists
 
-- **Strings (done):** `"..."` literals with JSON's escapes, shown as JSON so they can be typed
-  back in. `+` joins two strings; mixing a string and a number with `+` is a
-  `TypeError`, as is any other operator on a string.
-- `title("…")` renames the tab (done). Bring back `range(start, end, step)` too, which existed
-  in the JS version.
+- **Strings (done):** `"..."` literals with JSON's escapes, which may span lines, shown as JSON
+  so they can be typed back in. `+` joins two strings; mixing a string and a number with `+` is
+  a `TypeError`, as is any other operator on a string.
+- **`title("…")` (done):** renames the tab (trimmed, on one line) and returns the title;
+  `title("")` restores the default name.
+- Lists, and bring back `range(start, end, step)`, which existed in the JS version.
 - Then, possibly: comparisons, `if`, and loops. Esc already stops a runaway loop by
   terminating the worker.
 
@@ -51,14 +71,16 @@ Conversions are explicit built-ins: `s(3)` is `"3"`, `n("3")` is `3`.
 - **Autosave (done):** the session is saved to `<userData>/session.json` and restored on launch.
   It's one file for all tabs. Per tab: title, input history, draft, output lines and the worker's
   `InterpreterState`, restored as a snapshot without replaying. The worker pushes a `state`
-  message after every change, and a fresh worker gets a `restore` request. Variables (phase 2)
-  and functions as source (phase 3) go into `InterpreterState`.
+  message after every change, and a fresh worker gets a `restore` request. Results are saved
+  as the console shows them (built-in function values by name). Variables (phase 2) and user
+  functions as source (phase 3) go into `InterpreterState`.
 - **Later:** File menu Open / Save / Save As for named session files (`dialog` + `fs` in main),
   reusing the same JSON.
 
 ## Open decisions
 
-- Syntax style: math-like (`f(x) = ...`) vs keyword-based (`fn f(x) { ... }`).
+- Syntax style: single-line functions are math-like (`f(x) = ...`). Multi-line bodies are still
+  open: keep that form or use a keyword-based one (`fn f(x) { ... }`).
 - Exact decimals (`0.1 + 0.2 = 0.3`) vs plain floats.
 - Error positions: columns currently count from the start of the entry, so they're off for
   multi-line entries. Switch to line:column.

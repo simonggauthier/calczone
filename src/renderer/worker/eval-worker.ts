@@ -7,7 +7,6 @@ import type { EvalRequest } from '../messages';
 import { format, formatError } from './format';
 import { Interpreter } from './interpreter';
 import { post } from './post';
-import { sheetGlobalInfo } from './sheet-globals';
 
 // A bug in the interpreter itself shouldn't fail silently.
 addEventListener('error', (e) => {
@@ -15,7 +14,7 @@ addEventListener('error', (e) => {
 });
 
 const interpreter = new Interpreter();
-post({ type: 'globals', globals: sheetGlobalInfo() });
+post({ type: 'globals', globals: interpreter.functionInfo() });
 
 // Evaluation is synchronous, so a `clear` request can't arrive while an entry is running.
 function evaluate(id: number, label: number, code: string): void {
@@ -36,13 +35,16 @@ addEventListener('message', (e: MessageEvent<EvalRequest>) => {
       evaluate(request.id, request.label, request.code);
       break;
     case 'clear':
-      interpreter.clearResults();
+      interpreter.clear();
       break;
     case 'restore':
       interpreter.restore(request.state);
+      post({ type: 'globals', globals: interpreter.functionInfo() });
       return; // the renderer already has this state
   }
   // Pushed rather than requested: the renderer saves the session while unloading, when it
   // can't wait for an answer, and a busy worker couldn't give one anyway.
   post({ type: 'state', state: interpreter.snapshot() });
+  // An entry may have defined a function, and clearing deletes them: autocomplete follows.
+  post({ type: 'globals', globals: interpreter.functionInfo() });
 });
