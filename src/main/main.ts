@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, nativeTheme } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -40,10 +40,18 @@ function setAsideSession(): void {
   }
 }
 
+// The window's own background: the tab bar's color (#tab-bar in styles.css, resolved per theme).
+// On screens with different scaling, Windows can leave a 1px gap between the menu and the page,
+// which would otherwise show white.
+function windowBackground(): string {
+  return nativeTheme.shouldUseDarkColors ? '#2e2e2e' : '#e0e0e0';
+}
+
 function createWindow(): void {
   const win = new BrowserWindow({
     width: 900,
     height: 650,
+    backgroundColor: windowBackground(),
     webPreferences: {
       preload: path.join(__dirname, '../preload/preload.js'),
       contextIsolation: true,
@@ -82,6 +90,10 @@ app.whenReady().then(() => {
   });
 
   createWindow();
+
+  nativeTheme.on('updated', () => {
+    for (const win of BrowserWindow.getAllWindows()) win.setBackgroundColor(windowBackground());
+  });
 
   // macOS: re-create a window when the dock icon is clicked and none are open.
   app.on('activate', () => {
