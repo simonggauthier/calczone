@@ -99,6 +99,17 @@
             it never touches the dev session. Slower: maybe not in the pre-commit hook.
         - id: 34
           title: Run the tests in CI (GitHub Actions)?
+    - id: 61
+      title: Enter accepts a suggestion again, as in VS Code
+      notes: >
+        Bring back Enter accepting the selected suggestion (#60 made it always evaluate),
+        without bringing back #60's problem: `f(x) = x * a`, with a variable `a`, must still
+        evaluate. Likely VS Code's `acceptSuggestionOnEnter: "smart"`: Enter accepts only when
+        that changes the text, else it evaluates. For that, suggest the exact match too, first
+        (`a` before `at` and `avg`), so accepting it changes nothing and Enter evaluates. Open:
+        an exact match on a function name (`g = sq`) inserts `sq(`, a change, so Enter there
+        would add `(` rather than evaluate: leave it, or rank functions' exact matches the
+        same as variables' and insert the bare name for them?
     - id: 55
       title: Rich input for functions
       notes: >
