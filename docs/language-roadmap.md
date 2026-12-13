@@ -25,8 +25,9 @@ and the definition is validated against them (see phase 3).
 
 Values are numbers, strings, functions (built-in or defined in the sheet), lists and "no value"
 (`undefined`, from `clear()` / `exit()`). Done: phases 1 and 2, single-line functions from
-phase 3, strings, `title()` and lists from phase 4, and autosave from phase 5. Next up: note
-taking written in the language (see Open decisions), then comparisons, `if` and loops.
+phase 3, strings, `title()` and lists from phase 4, and autosave from phase 5. Next up: rich
+results, then note taking written in the language (see Open decisions for both), then
+comparisons, `if` and loops.
 
 ## 1. Arithmetic (done)
 
