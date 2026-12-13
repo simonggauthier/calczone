@@ -72,6 +72,9 @@ comparisons, `if` and loops.
 - **Later:** bodies can't use `l<n>`: defining `f(x) = x + l3` throws. Results belong to the
   log, which clearing empties; functions outlive it. Saved functions using one are dropped by
   a migration (a `LANGUAGE_VERSION` bump). See journal #58.
+- **Later:** variadic user functions. A last parameter marked with `...`, like the built-ins'
+  (`ff(...xs) = sum(xs)`), takes the remaining arguments as a list: `ff(2, 3)`. Params before
+  it are still required. See journal #68.
 - Recursion works but can't stop without `if` (phase 4): it ends in a `RangeError`.
 - Only a name can be called (`sum(...)`, `l3(...)`), not any expression (`(l3)(1)`).
 - **Later:** declared types. A user function declares the type of each parameter and the type

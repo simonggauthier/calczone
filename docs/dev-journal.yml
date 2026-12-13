@@ -290,6 +290,19 @@
         text, so restore tells the kinds apart by it rather than by a `(` in the text.
         LANGUAGE_VERSION 3: the migration rewrites saved <function …> values (results,
         variables, list items), as built-in when the text has no `(`, as user otherwise.
+    - id: 68
+      title: Variadic user functions (ff(...xs) = sum(xs))
+      notes: >
+        Today ff(x) = sum(x) takes exactly one argument: ff(2, 3) throws, and only ff(list(2, 3))
+        works. A last parameter marked with `...`, like the built-ins' (sum(...numbers)), takes
+        the remaining arguments as a list, so ff(2, 3) is sum(list(2, 3)) and ff() gets an empty
+        list. Fixed params before it are still required: g(a, ...rest) needs at least 1 argument
+        (the arity error says so). Only the last param can be one; a repeated name or a `...`
+        param elsewhere is a SyntaxError. Shown and saved in the source (<user function
+        ff(...xs) = sum(xs)>), and autocomplete shows `...xs` like a built-in's. `...` is a
+        SyntaxError today, so no saved state holds one: likely no LANGUAGE_VERSION bump. Also
+        for anonymous functions (#23) once they exist ((...xs) => sum(xs)). Open: the syntax
+        (`...xs`, as in JS and the built-ins' params, or something else?).
 
 - section: Wishes
   items:
