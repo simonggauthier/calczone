@@ -131,6 +131,7 @@ body {
 }
 
 .console-input-row {
+  position: relative;
   display: flex;
   align-items: flex-start;
   flex: none;
@@ -156,4 +157,35 @@ body {
   color: inherit;
   field-sizing: content;
   max-height: 40vh;
+}
+
+/* Autocomplete list for built-in sheet functions, shown above the input. */
+.console-suggestions {
+  position: absolute;
+  bottom: 100%;
+  left: 1.5em;
+  max-height: 12em;
+  overflow-y: auto;
+  margin: 0 0 4px;
+  padding: 2px;
+  list-style: none;
+  background: Canvas;
+  border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
+  border-radius: 4px;
+  box-shadow: 0 2px 8px color-mix(in srgb, CanvasText 20%, transparent);
+}
+
+.console-suggestions li {
+  padding: 2px 8px;
+  border-radius: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.console-suggestions li[aria-selected='true'] {
+  background: color-mix(in srgb, Highlight 30%, transparent);
+}
+
+.console-suggestion-params {
+  opacity: 0.6;
 }

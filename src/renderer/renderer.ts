@@ -102,7 +102,16 @@ function createConsole(panel: HTMLElement): SheetConsole {
   input.rows = 1;
   input.spellcheck = false;
   input.setAttribute('aria-label', 'Expression');
-  inputRow.append(prompt, input);
+  const suggestions = document.createElement('ul');
+  suggestions.className = 'console-suggestions';
+  suggestions.id = `${panel.id}-suggestions`;
+  suggestions.setAttribute('role', 'listbox');
+  suggestions.hidden = true;
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-controls', suggestions.id);
+  input.setAttribute('aria-expanded', 'false');
+  inputRow.append(prompt, input, suggestions);
 
   root.append(output, inputRow);
   panel.append(root);
@@ -114,6 +123,10 @@ function createConsole(panel: HTMLElement): SheetConsole {
   const history: string[] = [];
   let historyIndex = 0; // history.length means "the current draft"
   let draft = '';
+
+  let completions: SheetGlobalInfo[] = []; // built-in sheet functions, reported by the worker
+  let matches: SheetGlobalInfo[] = [];
+  let selected = 0;
 
   function appendLine(className: string, text: string, label?: string): void {
     const atBottom = output.scrollHeight - output.scrollTop - output.clientHeight < 4;
@@ -142,6 +155,8 @@ function createConsole(panel: HTMLElement): SheetConsole {
       const message = e.data;
       if (message.type === 'log') {
         appendLine(`console-log console-${message.level}`, message.text);
+      } else if (message.type === 'globals') {
+        completions = message.globals;
       } else if (message.type === 'exit') {
         void window.app.quit();
       } else {
@@ -162,7 +177,74 @@ function createConsole(panel: HTMLElement): SheetConsole {
     startWorker();
   }
 
+  // The identifier being typed: ends at the caret, isn't a property (`x.su`), and isn't
+  // followed by more identifier characters.
+  function wordAtCaret(): { start: number; word: string } | undefined {
+    if (input.selectionStart !== input.selectionEnd) return undefined;
+    if (/^[\w$]/.test(input.value.slice(input.selectionEnd))) return undefined;
+    const match = /(?<![\w$.])[A-Za-z_$][\w$]*$/.exec(input.value.slice(0, input.selectionStart));
+    return match ? { start: match.index, word: match[0] } : undefined;
+  }
+
+  function showSuggestions(): void {
+    suggestions.replaceChildren(
+      ...matches.map((completion, i) => {
+        const item = document.createElement('li');
+        item.id = `${suggestions.id}-${i}`;
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', String(i === selected));
+        const params = document.createElement('span');
+        params.className = 'console-suggestion-params';
+        params.textContent = `(${completion.params})`;
+        item.append(completion.name, params);
+        // mousedown, not click, so the input keeps focus.
+        item.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          accept(i);
+        });
+        return item;
+      }),
+    );
+    const open = matches.length > 0;
+    suggestions.hidden = !open;
+    input.setAttribute('aria-expanded', String(open));
+    if (open) {
+      input.setAttribute('aria-activedescendant', `${suggestions.id}-${selected}`);
+      suggestions.children[selected].scrollIntoView({ block: 'nearest' });
+    } else {
+      input.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  function updateSuggestions(): void {
+    const current = wordAtCaret();
+    matches = current
+      ? completions.filter(({ name }) => name.startsWith(current.word) && name !== current.word)
+      : [];
+    selected = 0;
+    showSuggestions();
+  }
+
+  function hideSuggestions(): void {
+    if (matches.length === 0) return;
+    matches = [];
+    showSuggestions();
+  }
+
+  function select(step: number): void {
+    selected = (selected + step + matches.length) % matches.length;
+    showSuggestions();
+  }
+
+  // Replaces the word being typed with the function name and an opening parenthesis.
+  function accept(index: number): void {
+    const current = wordAtCaret();
+    if (current) input.setRangeText(`${matches[index].name}(`, current.start, input.selectionStart, 'end');
+    hideSuggestions();
+  }
+
   function submit(): void {
+    hideSuggestions();
     const code = input.value;
     if (!code.trim()) return;
     if (history.at(-1) !== code) history.push(code);
@@ -184,12 +266,24 @@ function createConsole(panel: HTMLElement): SheetConsole {
     historyIndex = index;
     input.value = index === history.length ? draft : history[index];
     input.setSelectionRange(input.value.length, input.value.length);
+    hideSuggestions();
   }
 
-  // Enter evaluates, Shift+Enter inserts a newline, Up/Down walk the history
+  // While suggestions are shown, Up/Down pick one, Tab or Enter accepts it and Esc dismisses them.
+  // Otherwise Enter evaluates, Shift+Enter inserts a newline, Up/Down walk the history
   // (from the first/last line), Esc stops a running evaluation, Ctrl+L clears the output.
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    const plain = !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey;
+    if (matches.length > 0 && plain && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      select(e.key === 'ArrowUp' ? -1 : 1);
+    } else if (matches.length > 0 && plain && (e.key === 'Tab' || e.key === 'Enter')) {
+      e.preventDefault();
+      accept(selected);
+    } else if (matches.length > 0 && e.key === 'Escape') {
+      e.preventDefault();
+      hideSuggestions();
+    } else if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       submit();
     } else if (e.key === 'ArrowUp' && !input.value.slice(0, input.selectionStart).includes('\n')) {
@@ -206,6 +300,14 @@ function createConsole(panel: HTMLElement): SheetConsole {
       output.replaceChildren();
     }
   });
+
+  input.addEventListener('input', updateSuggestions);
+  // Moving the caret away from the word being typed dismisses the suggestions.
+  input.addEventListener('keyup', (e) => {
+    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) hideSuggestions();
+  });
+  input.addEventListener('mousedown', hideSuggestions);
+  input.addEventListener('blur', hideSuggestions);
 
   // Clicking the console focuses the input, unless the user just selected text to copy.
   root.addEventListener('click', () => {

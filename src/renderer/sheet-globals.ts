@@ -41,4 +41,12 @@
   for (const [name, value] of Object.entries(sheetGlobals)) {
     Object.defineProperty(globalThis, name, { value, writable: true, configurable: true, enumerable: false });
   }
+
+  // Tell the sheet's console which functions to suggest. Parameter lists come from the compiled
+  // source (`range(start, end, step = 1) {`), so they need no separate documentation.
+  const globals: SheetGlobalInfo[] = Object.entries(sheetGlobals)
+    .filter(([, value]) => typeof value === 'function')
+    .map(([name, value]) => ({ name, params: /^[^(]*\(([^)]*)\)/.exec(String(value))?.[1] ?? '' }));
+  const message: EvalWorkerMessage = { type: 'globals', globals };
+  postMessage(message);
 }

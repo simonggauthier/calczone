@@ -36,6 +36,7 @@ electron-builder.yml              packaging config
 
 - Tabs: Ctrl+T opens a sheet, Ctrl+W closes one (the last sheet can't be closed), Ctrl+Tab / Ctrl+Shift+Tab cycle. Activating a tab focuses its console input.
 - Console input: Enter evaluates, Shift+Enter inserts a newline, Up/Down walk history (from the first/last line of the input), Ctrl+L clears output, Esc stops a running evaluation.
+- Autocomplete: typing an identifier shows the built-in sheet functions that start with it (with their parameters) above the input. Up/Down pick, Tab or Enter inserts `name(`, Esc dismisses. The worker reports the list (`globals` message from `sheet-globals.ts`); parameter lists are read from the compiled function source.
 - Each sheet has its own worker, so its own globals. `x = 1`, `var`, and `function` declarations persist between entries; top-level `let`/`const` don't (indirect `eval` scopes them to the entry). Top-level `await` isn't supported; a returned promise is awaited instead.
 - Entries are numbered per sheet. A successful result is stored in the global `l<n>` (e.g. `l3`, awaited if it's a promise) and shown as `l3 ← …`. Failed entries still use up a number but define nothing. Numbering keeps going after Ctrl+L and Esc.
 - Built-in sheet functions live in `sheet-globals.ts`: add an entry to its `sheetGlobals` object. The worker loads it with `importScripts` before any entry runs (so a restarted worker gets them again). They're non-enumerable but writable, so a sheet can shadow one for itself. Don't use names like `l<n>`.
