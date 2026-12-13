@@ -73,11 +73,12 @@
     - id: 55
       title: Rich input for functions
       notes: >
-        The input side of rich results (#9): give a function's arguments with something richer
-        than typed text. Open: what that looks like (a form for a function's params, controls
-        such as sliders, file or date pickers, an image or data pasted in) and how such an input
-        ends up as an entry the language accepts, since every entry is still parsed and saved as
-        text.
+        The input side of rich results (#9): call a function by filling in a form, one field per
+        param, instead of typing the call. Open: how the form opens (from autocomplete, a
+        shortcut, a built-in), what a field accepts (any expression, or typed per param once
+        functions declare their types, #10), and how a submitted form ends up as an entry the
+        language accepts: likely the call it makes, as text, so it's parsed, shown and saved like
+        any other entry.
     - id: 9
       title: Rich results, rendered by type (charts, images...)
       notes: >
