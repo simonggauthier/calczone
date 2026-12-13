@@ -6,6 +6,12 @@
 
 - section: Next
   items:
+    - title: Better-looking tabs (cosmetic UI)
+      done: true
+      notes: >
+        Rounded, browser-like tabs on a darker bar, the active one joining the panel; titles
+        follow the light/dark theme. The Journal tab reads ⭐ Journal. A "+" button after the
+        last tab opens a sheet (Ctrl+T). No hover effects. Other cosmetic changes go in new items.
     - title: Variables (a = 3)
       notes: >
         Phase 2. Variables persist across entries and live in InterpreterState; clear() deletes

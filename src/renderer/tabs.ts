@@ -78,12 +78,14 @@ export class Tab {
 }
 
 // The open sheets: tab buttons in `bar`, their panels in `panels`, after the always-open
-// journal tab. One tab is always active, and the last remaining sheet can't be closed.
+// journal tab and before the new-sheet button. One tab is always active, and the last remaining
+// sheet can't be closed.
 export class TabStrip {
   private readonly bar: HTMLElement;
   private readonly panels: HTMLElement;
   private readonly onChange: () => void;
   private readonly journal: JournalTab;
+  private readonly newButton = document.createElement('button'); // after the last sheet
   private readonly tabs: Tab[] = []; // the sheets
   private active: Tab | JournalTab | undefined;
   private lastSheet: Tab | undefined; // the active sheet, or the last one active; saved as active
@@ -96,7 +98,12 @@ export class TabStrip {
     this.onChange = onChange;
     this.journal = new JournalTab(() => this.activate(this.journal));
     this.journal.setActive(false);
-    bar.append(this.journal.element);
+    this.newButton.className = 'tab-new';
+    this.newButton.textContent = '+';
+    this.newButton.title = 'New sheet (Ctrl+T)';
+    this.newButton.setAttribute('aria-label', 'New sheet');
+    this.newButton.addEventListener('click', () => this.open());
+    bar.append(this.journal.element, this.newButton);
     panels.append(this.journal.panel);
   }
 
@@ -161,7 +168,7 @@ export class TabStrip {
       saved,
     );
     this.tabs.push(tab);
-    this.bar.append(tab.element);
+    this.newButton.before(tab.element);
     this.panels.append(tab.panel);
     this.updateClosable();
     return tab;

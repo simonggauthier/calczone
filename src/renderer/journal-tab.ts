@@ -24,7 +24,7 @@ export class JournalTab {
   constructor(activate: () => void) {
     this.element.className = 'tab';
     this.titleButton.className = 'tab-title';
-    this.titleButton.textContent = 'Journal';
+    this.titleButton.textContent = '⭐ Journal';
     this.titleButton.setAttribute('role', 'tab');
     this.titleButton.setAttribute('aria-controls', 'journal');
     this.element.append(this.titleButton);
