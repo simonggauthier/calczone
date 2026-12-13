@@ -5,6 +5,8 @@
 // Arguments arrive evaluated, as numbers, or as strings with `takes: 'string'`; the Interpreter
 // rejects any other type. Avoid names matching `l<n>`, which are reserved for entry results. A
 // built-in that needs the UI posts a message that sheet-evaluator.ts handles in the renderer.
+// Named without parentheses, a built-in is a function value (its entry here), which can be
+// stored in `l<n>` and called through it: `l3(1, 2)`.
 
 import type { SheetGlobalInfo } from '../messages';
 import { format } from './format';

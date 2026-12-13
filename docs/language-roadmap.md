@@ -33,6 +33,8 @@ Conversions are explicit built-ins: `s(3)` is `"3"`, `n("3")` is `3`.
 - `f(x) = x^2 + 1`.
 - Functions see their parameters and globals only, with no closures. A function is then fully
   described by its source text, which keeps serialization trivial.
+- Built-ins are already values: `title` (no parentheses) is `<function title>`, and an `l<n>`
+  holding one can be called (`l3("Budget")`). User functions can be values the same way.
 
 ## 4. Strings and lists
 

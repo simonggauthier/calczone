@@ -3,10 +3,14 @@ import type { BinaryOperator, Expression } from './ast';
 import { format, formatError, parseFormatted } from './format';
 import { Lexer } from './lexer';
 import { Parser } from './parser';
-import { findSheetGlobal } from './sheet-globals';
+import { findSheetGlobal, type SheetGlobal } from './sheet-globals';
 
-// A sheet value. `undefined` is what a built-in with nothing to return gives (e.g. `clear()`).
-export type Value = number | string | undefined;
+// A sheet value. A built-in named without parentheses (`title`) is a function value, its
+// `SheetGlobal`. `undefined` is what a built-in with nothing to return gives (e.g. `clear()`).
+export type Value = number | string | SheetGlobal | undefined;
+
+// How a function value is shown and saved: `<function title>`.
+const FUNCTION_TEXT = /^<function (\w+)>$/;
 
 // An entry's outcome, kept as `l<label>`. The error is kept formatted, as it's shown.
 type Result = { ok: true; value: Value } | { ok: false; error: string };
@@ -50,12 +54,7 @@ export class Interpreter {
   restore(state: InterpreterState): void {
     this.results.clear();
     for (const saved of state.results) {
-      this.results.set(
-        saved.label,
-        saved.ok
-          ? { ok: true, value: saved.value === null ? undefined : parseFormatted(saved.value) }
-          : { ok: false, error: saved.error },
-      );
+      this.results.set(saved.label, saved.ok ? restoreValue(saved.value) : { ok: false, error: saved.error });
     }
   }
 
@@ -78,17 +77,17 @@ export class Interpreter {
     }
   }
 
-  // `+` adds two numbers or joins two strings. Mixing them is an error.
+  // `+` adds two numbers or joins two strings. Mixing them, or a function, is an error.
   private add(left: Expression, right: Expression): number | string {
     const a = this.defined(left);
     const b = this.defined(right);
     if (typeof a === 'number' && typeof b === 'number') return a + b;
     if (typeof a === 'string' && typeof b === 'string') return a + b;
-    throw new TypeError(`+ needs two numbers or two strings, got a ${typeof a} and a ${typeof b}`);
+    throw new TypeError(`+ needs two numbers or two strings, got a ${typeName(a)} and a ${typeName(b)}`);
   }
 
   // Evaluates an operand, which must have a value.
-  private defined(expression: Expression): number | string {
+  private defined(expression: Expression): number | string | SheetGlobal {
     const value = this.evaluateExpression(expression);
     if (value === undefined) throw new TypeError(`${describe(expression)} has no value`);
     return value;
@@ -97,17 +96,22 @@ export class Interpreter {
   // Evaluates an operand, which must be a number.
   private number(expression: Expression): number {
     const value = this.defined(expression);
-    if (typeof value === 'string') throw new TypeError(`${describe(expression)} is a string, not a number`);
+    if (typeof value !== 'number') {
+      throw new TypeError(`${describe(expression)} is a ${typeName(value)}, not a number`);
+    }
     return value;
   }
 
   // Evaluates an operand, which must be a string.
   private string(expression: Expression): string {
     const value = this.defined(expression);
-    if (typeof value === 'number') throw new TypeError(`${describe(expression)} is a number, not a string`);
+    if (typeof value !== 'string') {
+      throw new TypeError(`${describe(expression)} is a ${typeName(value)}, not a string`);
+    }
     return value;
   }
 
+  // An entry result, or a built-in as a function value.
   private lookUp(name: string): Value {
     const match = RESULT_NAME.exec(name);
     const result = match ? this.results.get(Number(match[1])) : undefined;
@@ -115,17 +119,16 @@ export class Interpreter {
       if (!result.ok) throw new Error(`${name} failed: ${result.error}`);
       return result.value;
     }
-    if (findSheetGlobal(name)) throw new TypeError(`${name} is a function; call it as ${name}(...)`);
+    const builtin = findSheetGlobal(name);
+    if (builtin) return builtin;
     throw new ReferenceError(`${name} is not defined`);
   }
 
+  // A call to a built-in by name, or through an `l<n>` holding one: `l3("Budget")`.
   private call(expression: Extract<Expression, { kind: 'call' }>): Value {
     const { name, args } = expression;
-    const builtin = findSheetGlobal(name);
-    if (!builtin) {
-      if (RESULT_NAME.test(name)) throw new TypeError(`${name} is not a function`);
-      throw new ReferenceError(`${name} is not defined`);
-    }
+    const builtin = findSheetGlobal(name) ?? this.lookUp(name);
+    if (typeof builtin !== 'object') throw new TypeError(`${name} is not a function`);
     const variadic = builtin.params.some((param) => param.startsWith('...'));
     if (!variadic && args.length !== builtin.params.length) {
       const expected = builtin.params.length;
@@ -151,6 +154,22 @@ function applyBinary(operator: BinaryOperator, left: number, right: number): num
     case '^':
       return left ** right;
   }
+}
+
+// A saved result's value: what `format` showed, or null for no value. A function whose built-in
+// no longer exists becomes a failed result.
+function restoreValue(text: string | null): Result {
+  if (text === null) return { ok: true, value: undefined };
+  const match = FUNCTION_TEXT.exec(text);
+  if (!match) return { ok: true, value: parseFormatted(text) };
+  const builtin = findSheetGlobal(match[1]);
+  if (builtin) return { ok: true, value: builtin };
+  return { ok: false, error: formatError(new ReferenceError(`${match[1]} is not defined`)) };
+}
+
+// A value's type as error messages name it.
+function typeName(value: number | string | SheetGlobal): string {
+  return typeof value === 'object' ? 'function' : typeof value;
 }
 
 // How an operand is named in error messages.

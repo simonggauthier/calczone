@@ -3,9 +3,11 @@
 
 import type { Value } from './interpreter';
 
-// Strings are shown quoted and escaped as JSON, which is also valid sheet syntax.
+// Strings are shown quoted and escaped as JSON, which is also valid sheet syntax. A function
+// value (a built-in) is shown as `<function title>`.
 export function format(value: Value): string {
   if (value === undefined) return 'undefined';
+  if (typeof value === 'object') return `<function ${value.name}>`;
   if (typeof value === 'string') return JSON.stringify(value);
   return Object.is(value, -0) ? '-0' : String(value);
 }
