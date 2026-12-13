@@ -121,7 +121,8 @@ comparisons, `if` and loops.
   terminating the worker. First a boolean type, with no literal: built-ins `true()` and
   `false()` make one, and it's shown as that call, like a list. `eq(x, y)` compares
   two values of the same type (different types, or functions, throw a `TypeError`; lists are
-  compared item by item; `eq(NaN, NaN)` is true). No conversions to or from booleans. The
+  compared item by item with the same rules, so mismatched items throw too; `eq(NaN, NaN)` is
+  true). No conversions to or from booleans. The
   comparison operators then return it too.
 
 ## 5. Session save/load

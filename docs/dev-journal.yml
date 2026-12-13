@@ -204,9 +204,11 @@
             the call that makes them, `true()`/`false()`, like lists, so a shown boolean can be
             typed back in. No conversions: s takes only numbers and n only strings, so
             s(true()) is a TypeError. eq is the only built-in that
-            returns a boolean until comparisons (#41) and logical operators (#42). Open: two
-            lists whose items differ in type at the same index (list(1) and list("1")), false
-            or a TypeError; and a list holding a function. `eq`, `true` and `false` become
+            returns a boolean until comparisons (#41) and logical operators (#42). Lists'
+            items are compared pairwise with eq's rules, so a pair eq rejects throws a TypeError
+            (naming the index): items of different types (list(1) and list("1")), or a function
+            item. Pairs are checked up to the shorter list's length before the lengths, so
+            eq(list(1), list("1", 2)) throws too. `eq`, `true` and `false` become
             built-in names: bump LANGUAGE_VERSION, and the migration drops the sheet's functions
             and variables with those names.
         - id: 41
