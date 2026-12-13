@@ -1,0 +1,127 @@
+import { Autocomplete } from './autocomplete';
+import { ConsoleOutput } from './console-output';
+import { InputHistory } from './input-history';
+import { SheetEvaluator } from './sheet-evaluator';
+
+// One sheet's console: the output log above an input where the user types JS entries.
+// Connects the parts: entries go to the SheetEvaluator, what it reports goes to the
+// ConsoleOutput, and keys in the input go to the Autocomplete, the InputHistory or the evaluator.
+export class SheetConsole {
+  readonly element = document.createElement('div');
+  private readonly prompt = document.createElement('span');
+  private readonly input = document.createElement('textarea');
+  private readonly output = new ConsoleOutput();
+  private readonly history = new InputHistory();
+  private readonly autocomplete: Autocomplete;
+  private readonly evaluator: SheetEvaluator;
+
+  // `id` is unique per sheet (used for element ids); `setTitle` renames the sheet's tab.
+  constructor(id: string, setTitle: (title: string) => void) {
+    this.element.className = 'console';
+    this.prompt.className = 'console-prompt';
+    this.prompt.setAttribute('aria-hidden', 'true');
+    this.input.className = 'console-input';
+    this.input.rows = 1;
+    this.input.spellcheck = false;
+    this.input.setAttribute('aria-label', 'Expression');
+    this.autocomplete = new Autocomplete(this.input, `${id}-suggestions`);
+
+    const inputRow = document.createElement('div');
+    inputRow.className = 'console-input-row';
+    inputRow.append(this.prompt, this.input, this.autocomplete.element);
+    this.element.append(this.output.element, inputRow);
+
+    this.evaluator = new SheetEvaluator({
+      onResult: (label, ok, text) => this.output.appendResult(`l${label}`, ok, text),
+      onLog: (level, text) => this.output.appendLog(level, text),
+      onGlobals: (globals) => this.autocomplete.setCompletions(globals),
+      onTitle: setTitle,
+      onClear: () => this.clear(),
+      onExit: () => void window.app.quit(),
+      onRunningChange: (running) => this.showRunning(running),
+    });
+
+    this.input.addEventListener('keydown', (e) => {
+      const action = this.keyAction(e);
+      if (action) {
+        e.preventDefault();
+        action();
+      }
+    });
+    // Clicking the console focuses the input, unless the user just selected text to copy.
+    this.element.addEventListener('click', () => {
+      if (document.getSelection()?.isCollapsed !== false) this.input.focus();
+    });
+
+    this.showRunning(false);
+  }
+
+  focus(): void {
+    this.input.focus();
+  }
+
+  dispose(): void {
+    this.evaluator.dispose();
+  }
+
+  // What a key in the input does, or undefined to let the textarea handle it.
+  // While suggestions are shown, Up/Down pick one, Tab or Enter accepts it and Esc dismisses them.
+  // Otherwise Enter evaluates (Shift+Enter inserts a newline), Up/Down walk the history (from
+  // the first/last line), Esc stops a running evaluation, Ctrl+L clears the sheet.
+  private keyAction(e: KeyboardEvent): (() => void) | undefined {
+    const plain = !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey;
+    const { value, selectionStart, selectionEnd } = this.input;
+
+    if (this.autocomplete.isOpen) {
+      if (plain && e.key === 'ArrowUp') return () => this.autocomplete.move(-1);
+      if (plain && e.key === 'ArrowDown') return () => this.autocomplete.move(1);
+      if (plain && (e.key === 'Tab' || e.key === 'Enter')) return () => this.autocomplete.accept();
+      if (e.key === 'Escape') return () => this.autocomplete.hide();
+    }
+    if (e.key === 'Enter' && !e.shiftKey) return () => this.submit();
+    if (e.key === 'ArrowUp' && !value.slice(0, selectionStart).includes('\n')) {
+      return () => this.recall(this.history.previous(value));
+    }
+    if (e.key === 'ArrowDown' && !value.slice(selectionEnd).includes('\n')) {
+      return () => this.recall(this.history.next(value));
+    }
+    if (e.key === 'Escape' && this.evaluator.isRunning) return () => this.stop();
+    if (e.key.toLowerCase() === 'l' && e.ctrlKey && !e.shiftKey && !e.altKey) return () => this.clear();
+    return undefined;
+  }
+
+  private submit(): void {
+    this.autocomplete.hide();
+    const code = this.input.value;
+    if (!code.trim()) return;
+    this.history.push(code);
+    this.input.value = '';
+    this.output.appendEntry(code);
+    this.evaluator.run(code);
+  }
+
+  // Shows a history entry in the input, caret at the end. Undefined: nothing further to show.
+  private recall(text: string | undefined): void {
+    if (text === undefined) return;
+    this.input.value = text;
+    this.input.setSelectionRange(text.length, text.length);
+    this.autocomplete.hide();
+  }
+
+  // Ctrl+L or clear(): empties the output and deletes the `l<n>` results.
+  private clear(): void {
+    this.output.clear();
+    this.evaluator.clear();
+  }
+
+  private stop(): void {
+    this.evaluator.stop();
+    this.output.appendNotice('Evaluation stopped. Variables in this sheet were reset.');
+  }
+
+  private showRunning(running: boolean): void {
+    this.element.classList.toggle('running', running);
+    this.prompt.textContent = running ? '…' : '›';
+    this.prompt.title = running ? 'Running (Esc to stop)' : '';
+  }
+}

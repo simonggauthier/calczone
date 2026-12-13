@@ -1,0 +1,115 @@
+import type { SheetGlobalInfo } from './messages';
+
+// Suggests built-in sheet functions for the identifier being typed in a console input, in a
+// list shown above it. The console sends Up/Down/Tab/Enter/Esc here while `isOpen`.
+export class Autocomplete {
+  readonly element = document.createElement('ul');
+  private readonly input: HTMLTextAreaElement;
+  private completions: SheetGlobalInfo[] = [];
+  private matches: SheetGlobalInfo[] = [];
+  private selected = 0;
+
+  constructor(input: HTMLTextAreaElement, id: string) {
+    this.input = input;
+    this.element.className = 'console-suggestions';
+    this.element.id = id;
+    this.element.setAttribute('role', 'listbox');
+    this.element.hidden = true;
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-autocomplete', 'list');
+    input.setAttribute('aria-controls', id);
+    input.setAttribute('aria-expanded', 'false');
+
+    input.addEventListener('input', () => this.update());
+    // Moving the caret away from the word being typed dismisses the suggestions.
+    input.addEventListener('keyup', (e) => {
+      if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) this.hide();
+    });
+    input.addEventListener('mousedown', () => this.hide());
+    input.addEventListener('blur', () => this.hide());
+  }
+
+  get isOpen(): boolean {
+    return this.matches.length > 0;
+  }
+
+  setCompletions(completions: SheetGlobalInfo[]): void {
+    this.completions = completions;
+  }
+
+  // Shows the functions starting with the word at the caret (but not exactly matching it).
+  update(): void {
+    const current = this.wordAtCaret();
+    this.matches = current
+      ? this.completions.filter(({ name }) => name.startsWith(current.word) && name !== current.word)
+      : [];
+    this.selected = 0;
+    this.render();
+  }
+
+  hide(): void {
+    if (!this.isOpen) return;
+    this.matches = [];
+    this.render();
+  }
+
+  // Moves the selection by `step`, wrapping around.
+  move(step: number): void {
+    this.selected = (this.selected + step + this.matches.length) % this.matches.length;
+    this.render();
+  }
+
+  accept(): void {
+    this.acceptAt(this.selected);
+  }
+
+  // Replaces the word being typed with the function name and an opening parenthesis, or with
+  // both parentheses if the function takes no parameters.
+  private acceptAt(index: number): void {
+    const current = this.wordAtCaret();
+    const { name, params } = this.matches[index];
+    const text = params.trim() ? `${name}(` : `${name}()`;
+    if (current) this.input.setRangeText(text, current.start, this.input.selectionStart, 'end');
+    this.hide();
+  }
+
+  // The identifier being typed: ends at the caret, isn't a property (`x.su`), and isn't
+  // followed by more identifier characters.
+  private wordAtCaret(): { start: number; word: string } | undefined {
+    const { value, selectionStart, selectionEnd } = this.input;
+    if (selectionStart !== selectionEnd) return undefined;
+    if (/^[\w$]/.test(value.slice(selectionEnd))) return undefined;
+    const match = /(?<![\w$.])[A-Za-z_$][\w$]*$/.exec(value.slice(0, selectionStart));
+    return match ? { start: match.index, word: match[0] } : undefined;
+  }
+
+  private render(): void {
+    const list = this.element;
+    list.replaceChildren(...this.matches.map((completion, i) => this.renderItem(completion, i)));
+    list.hidden = !this.isOpen;
+    this.input.setAttribute('aria-expanded', String(this.isOpen));
+    if (this.isOpen) {
+      this.input.setAttribute('aria-activedescendant', `${list.id}-${this.selected}`);
+      list.children[this.selected].scrollIntoView({ block: 'nearest' });
+    } else {
+      this.input.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  private renderItem(completion: SheetGlobalInfo, index: number): HTMLLIElement {
+    const item = document.createElement('li');
+    item.id = `${this.element.id}-${index}`;
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', String(index === this.selected));
+    const params = document.createElement('span');
+    params.className = 'console-suggestion-params';
+    params.textContent = `(${completion.params})`;
+    item.append(completion.name, params);
+    // mousedown, not click, so the input keeps focus.
+    item.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      this.acceptAt(index);
+    });
+    return item;
+  }
+}
