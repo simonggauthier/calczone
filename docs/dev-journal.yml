@@ -70,6 +70,33 @@
           notes: TabStrip, SheetConsole, Autocomplete, and the session saved and restored.
         - id: 34
           title: Run the tests in CI (GitHub Actions)?
+    - id: 9
+      title: Rich results, rendered by type (charts, images...)
+      notes: >
+        Each result type can choose how its output line renders, instead of always a formatted
+        text line: a chart value from a chart function draws a chart, an HTTP request that
+        returns a JPEG shows the image. The worker still sends only data, never code or HTML.
+      tasks:
+        - id: 45
+          title: Decide how a rich result is represented and saved
+          notes: >
+            Open: are these new value types (strict types: a chart mixes with nothing) or a tag
+            on the result only? How they're saved in the session (big payloads like images), and
+            what `format` shows for them so a result can still be typed back in.
+        - id: 46
+          title: Result views by type, falling back to text
+          notes: >
+            A result carries its type and a payload (samples, image bytes), and the renderer
+            picks a view for that type.
+        - id: 47
+          title: The first chart view
+          notes: The plot() AI suggestion (#20) would be the first.
+        - id: 48
+          title: Image results
+          notes: The CSP must allow `data:`/`blob:` in img-src.
+        - id: 49
+          title: HTTP requests
+          notes: Through main (ipcMain.handle), not the sandboxed renderer.
     - id: 3
       title: Note taking, written in the language
       notes: >
@@ -142,33 +169,6 @@
     - id: 8
       title: Error positions as line:column
       notes: Columns count from the start of the entry, so they're off for multi-line entries.
-    - id: 9
-      title: Rich results, rendered by type (charts, images...)
-      notes: >
-        Each result type can choose how its output line renders, instead of always a formatted
-        text line: a chart value from a chart function draws a chart, an HTTP request that
-        returns a JPEG shows the image. The worker still sends only data, never code or HTML.
-      tasks:
-        - id: 45
-          title: Decide how a rich result is represented and saved
-          notes: >
-            Open: are these new value types (strict types: a chart mixes with nothing) or a tag
-            on the result only? How they're saved in the session (big payloads like images), and
-            what `format` shows for them so a result can still be typed back in.
-        - id: 46
-          title: Result views by type, falling back to text
-          notes: >
-            A result carries its type and a payload (samples, image bytes), and the renderer
-            picks a view for that type.
-        - id: 47
-          title: The first chart view
-          notes: The plot() AI suggestion (#20) would be the first.
-        - id: 48
-          title: Image results
-          notes: The CSP must allow `data:`/`blob:` in img-src.
-        - id: 49
-          title: HTTP requests
-          notes: Through main (ipcMain.handle), not the sandboxed renderer.
     - id: 10
       title: User functions declare their types
       notes: >
