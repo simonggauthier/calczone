@@ -97,6 +97,8 @@
       // Indirect eval runs in global scope, so `x = 1` and `var x = 1` persist between entries.
       let result: unknown = (0, eval)(code);
       if (result instanceof Promise) result = await result;
+      // Expose the result as `l<id>` (e.g. `l3`) so later entries can refer to it.
+      (globalThis as Record<string, unknown>)[`l${id}`] = result;
       post({ type: 'result', id, ok: true, text: format(result) });
     } catch (error) {
       post({ type: 'result', id, ok: false, text: formatError(error) });

@@ -99,19 +99,15 @@ body {
   border-bottom: 1px solid color-mix(in srgb, CanvasText 8%, transparent);
 }
 
-.console-entry::before,
-.console-result::before {
+.console-entry::before {
   display: inline-block;
   width: 1.5em;
   opacity: 0.5;
-}
-
-.console-entry::before {
   content: '›';
 }
 
-.console-result::before {
-  content: '←';
+.console-label {
+  opacity: 0.6;
 }
 
 .console-log,

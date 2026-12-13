@@ -2,6 +2,7 @@
 // (eval-worker.ts). Ambient so both classic scripts can use them.
 
 interface EvalRequest {
+  // Entry number within the sheet; a successful result is stored in the global `l<id>`.
   id: number;
   code: string;
 }

@@ -108,18 +108,24 @@ function createConsole(panel: HTMLElement): SheetConsole {
   panel.append(root);
 
   let worker: Worker;
-  let nextId = 1;
+  let nextId = 1; // entry number; results are stored as `l<id>` in the worker
   const running = new Set<number>();
 
   const history: string[] = [];
   let historyIndex = 0; // history.length means "the current draft"
   let draft = '';
 
-  function appendLine(className: string, text: string): void {
+  function appendLine(className: string, text: string, label?: string): void {
     const atBottom = output.scrollHeight - output.scrollTop - output.clientHeight < 4;
     const line = document.createElement('div');
     line.className = `console-line ${className}`;
-    line.textContent = text;
+    if (label) {
+      const labelElement = document.createElement('span');
+      labelElement.className = 'console-label';
+      labelElement.textContent = `${label} ← `;
+      line.append(labelElement);
+    }
+    line.append(text);
     output.append(line);
     if (atBottom) output.scrollTop = output.scrollHeight;
   }
@@ -139,7 +145,8 @@ function createConsole(panel: HTMLElement): SheetConsole {
       } else {
         running.delete(message.id);
         updateRunning();
-        appendLine(message.ok ? 'console-result' : 'console-error', message.text);
+        if (message.ok) appendLine('console-result', message.text, `l${message.id}`);
+        else appendLine('console-error', message.text);
       }
     });
   }

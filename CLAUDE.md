@@ -35,6 +35,7 @@ electron-builder.yml              packaging config
 - Tabs: Ctrl+T opens a sheet, Ctrl+W closes one (the last sheet can't be closed), Ctrl+Tab / Ctrl+Shift+Tab cycle. Activating a tab focuses its console input.
 - Console input: Enter evaluates, Shift+Enter inserts a newline, Up/Down walk history (from the first/last line of the input), Ctrl+L clears output, Esc stops a running evaluation.
 - Each sheet has its own worker, so its own globals. `x = 1`, `var`, and `function` declarations persist between entries; top-level `let`/`const` don't (indirect `eval` scopes them to the entry). Top-level `await` isn't supported; a returned promise is awaited instead.
+- Entries are numbered per sheet. A successful result is stored in the global `l<n>` (e.g. `l3`, awaited if it's a promise) and shown as `l3 ← …`. Failed entries still use up a number but define nothing. Numbering keeps going after Ctrl+L and Esc.
 - Stopping (Esc) terminates the worker and starts a fresh one, which resets that sheet's variables. Closing a tab terminates its worker.
 - `console.*` calls and uncaught errors from later callbacks (timers, rejected promises) inside the worker are forwarded to the sheet's output.
 - Menu: File > Exit always; View (reload, DevTools) only when `!app.isPackaged`.
