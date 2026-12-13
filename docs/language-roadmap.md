@@ -118,7 +118,9 @@ comparisons, `if` and loops.
   names are reserved: language version 2, whose migration drops the sheet's functions and
   variables that had them.
 - Then, possibly: comparisons, `if`, and loops. Esc already stops a runaway loop by
-  terminating the worker.
+  terminating the worker. First a boolean type, from a built-in like lists: `eq(x, y)` compares
+  two values of the same type (different types throw a `TypeError`); the comparison operators
+  then return it too.
 
 ## 5. Session save/load
 

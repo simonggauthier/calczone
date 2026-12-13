@@ -191,10 +191,22 @@
         Lets recursion stop. Esc already stops a runaway loop by terminating the worker.
         New keywords bump LANGUAGE_VERSION, with a migration.
       tasks:
+        - id: 70
+          title: eq(x, y) returns a boolean
+          notes: >
+            A built-in that compares two values of the same type and returns a new boolean type,
+            which, like lists, comes from built-ins (strict: no arithmetic on it, and it mixes
+            with nothing). Different types are a TypeError (eq(1, "1")), not false. Open: equality
+            of lists (item by item?) and functions (same function? same source?), NaN (eq(NaN,
+            NaN) is false, as in JS?), how a boolean is shown and saved so it can be typed back
+            in (`true`/`false` would be names or literals; `eq(1, 1)` alone isn't readable), and
+            whether booleans need converting (s(b)). `eq` becomes a built-in name: bump
+            LANGUAGE_VERSION, and the migration drops the sheet's functions and variables named
+            `eq`.
         - id: 41
           title: Comparisons (== != < <= > >=)
           notes: >
-            Open: what they return, a new boolean type (strict: no arithmetic on it) or 1/0?
+            Return the boolean type eq() brings (#70), so == is eq as an operator.
             Mixed types are a TypeError, as the strict types want.
         - id: 42
           title: Logical operators (and, or, not)
