@@ -30,7 +30,7 @@ src/renderer/                    bundled by Vite (vite.config.mts), one class pe
     eval-worker.ts               entry: evaluate, clear, posts built-ins for autocomplete
     lexer.ts, parser.ts, ast.ts  Lexer (tokens with columns), Parser (Pratt), syntax tree types
     interpreter.ts               Interpreter: evaluates the tree, keeps l<n> results; snapshot/restore
-    sheet-globals.ts             built-in sheet functions (sum, avg, clear, exit)
+    sheet-globals.ts             built-in sheet functions (sum, avg, s, n, title, clear, exit)
     format.ts, post.ts           value/error formatting; typed postMessage
 ```
 

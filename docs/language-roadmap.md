@@ -39,7 +39,8 @@ Conversions are explicit built-ins: `s(3)` is `"3"`, `n("3")` is `3`.
 - **Strings (done):** `"..."` literals with JSON's escapes, shown as JSON so they can be typed
   back in. `+` joins two strings; mixing a string and a number with `+` is a
   `TypeError`, as is any other operator on a string.
-- Bring back `title("…")` and `range(start, end, step)`, which existed in the JS version.
+- `title("…")` renames the tab (done). Bring back `range(start, end, step)` too, which existed
+  in the JS version.
 - Then, possibly: comparisons, `if`, and loops. Esc already stops a runaway loop by
   terminating the worker.
 

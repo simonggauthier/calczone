@@ -53,6 +53,18 @@ const sheetGlobals: SheetGlobal[] = [
       return Number(text);
     },
   },
+  // Renames the sheet's tab and returns the title, on one line and trimmed. `title("")` restores
+  // the default name ("Sheet 2").
+  {
+    name: 'title',
+    params: ['text'],
+    takes: 'string',
+    call: ([text]) => {
+      const title = text.replace(/\s+/g, ' ').trim();
+      post({ type: 'title', title });
+      return title;
+    },
+  },
   // Clears the sheet's output and its l<n> results, like Ctrl+L; numbering restarts at l1.
   // The renderer does the clearing, so the calling entry's own result is dropped too.
   {
