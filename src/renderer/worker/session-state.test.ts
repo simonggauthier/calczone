@@ -1,0 +1,155 @@
+// Saving a sheet's interpreter state and restoring it (Interpreter.snapshot/restore), and
+// migrating states saved by older language versions.
+
+import { beforeEach, describe, expect, it } from 'vitest';
+import { LANGUAGE_VERSION } from '../language';
+import type { InterpreterState } from '../messages';
+import { format, parseFormatted } from './format';
+import { Interpreter } from './interpreter';
+import { migrate, stateVersion } from './migrations';
+import { capturePosts, TestSheet } from './test-sheet';
+
+beforeEach(() => {
+  capturePosts();
+});
+
+// A new interpreter restored from `state`, as a fresh worker gets it.
+function restored(state: InterpreterState): TestSheet {
+  const interpreter = new Interpreter();
+  interpreter.restore(state);
+  return new TestSheet(interpreter, Math.max(0, ...state.results.map(({ label }) => label)));
+}
+
+// Saved as the session file holds it.
+function throughJson(state: InterpreterState): InterpreterState {
+  return JSON.parse(JSON.stringify(state)) as InterpreterState;
+}
+
+describe('format and parseFormatted', () => {
+  it.each([0, -0, 2.5, -1e-7, 1e21, NaN, Infinity, -Infinity, '', 'a"b\\c\n\t\u0001é😀'])(
+    'read back %j exactly',
+    (value) => {
+      expect(parseFormatted(format(value))).toBe(value);
+    },
+  );
+});
+
+describe('snapshot and restore', () => {
+  const entries = [
+    '1 / 0',
+    '-0',
+    '0 / 0',
+    '"a\\"b\\n"',
+    'sq(x) = x^2',
+    'list(1, "x", list(sum, sq), range(2))',
+    'nope',
+    'clear()',
+    'a = sq',
+    'b = list("y")',
+    'title',
+  ];
+
+  it('restores every result, function and variable', () => {
+    const sheet = new TestSheet();
+    sheet.run(...entries);
+    const copy = restored(throughJson(sheet.interpreter.snapshot()));
+    expect(copy.run('l1')).toBe('Infinity');
+    expect(copy.run('l2')).toBe('-0');
+    expect(copy.run('l3')).toBe('NaN');
+    expect(copy.run('l4')).toBe('"a\\"b\\n"');
+    expect(copy.run('l5(3)')).toBe('9');
+    expect(copy.run('l6')).toBe('list(1, "x", list(<function sum>, <function sq(x) = x^2>), list(0, 1))');
+    expect(copy.run('l7')).toBe('Error: l7 failed: ReferenceError: nope is not defined');
+    expect(copy.run('l8')).toBe('undefined');
+    expect(copy.run('sq(2) + a(3)')).toBe('13');
+    expect(copy.run('b')).toBe('list("y")');
+    expect(copy.run('l11("Budget")')).toBe('"Budget"');
+    expect(copy.run('g = at(at(l6, 2), 1)', 'g(4)')).toBe('16');
+  });
+
+  it('a restored snapshot snapshots the same', () => {
+    const sheet = new TestSheet();
+    sheet.run(...entries);
+    const state = sheet.interpreter.snapshot();
+    expect(state.language).toBe(LANGUAGE_VERSION);
+    expect(restored(throughJson(state)).interpreter.snapshot()).toEqual(state);
+  });
+
+  it('replaces the state it had', () => {
+    const sheet = new TestSheet();
+    sheet.run('1', 'f(x) = x', 'a = 1');
+    sheet.interpreter.restore({ language: LANGUAGE_VERSION, results: [] });
+    expect(sheet.interpreter.snapshot()).toEqual({ language: LANGUAGE_VERSION, results: [], functions: [], variables: [] });
+  });
+
+  it('reads states saved before functions and variables existed', () => {
+    const copy = restored({ results: [{ label: 1, ok: true, value: '3' }] });
+    expect(copy.run('l1 * 2')).toBe('6');
+  });
+
+  it("drops functions and variables whose names it can't take", () => {
+    const copy = restored({
+      language: LANGUAGE_VERSION,
+      results: [],
+      functions: ['sum(x) = x', 'f(x) = x', 'g(x) = )'],
+      variables: [
+        { name: 'avg', value: '1' },
+        { name: 'l3', value: '1' },
+        { name: 'a', value: '2' },
+      ],
+    });
+    expect(copy.interpreter.snapshot()).toMatchObject({ functions: ['f(x) = x'], variables: [{ name: 'a', value: '2' }] });
+  });
+
+  it('a function it no longer knows fails its result, and drops its variable', () => {
+    const copy = restored({
+      language: LANGUAGE_VERSION,
+      results: [
+        { label: 1, ok: true, value: '<function gone>' },
+        { label: 2, ok: true, value: { list: ['1', '<function gone>'] } },
+        { label: 3, ok: true, value: '<function f(x) = )>' },
+      ],
+      variables: [{ name: 'a', value: '<function gone>' }],
+    });
+    expect(copy.run('l1')).toBe('Error: l1 failed: ReferenceError: gone is not defined');
+    expect(copy.run('l2')).toBe('Error: l2 failed: ReferenceError: gone is not defined');
+    expect(copy.run('l3')).toBe("Error: l3 failed: SyntaxError: Unexpected ')' at column 8");
+    expect(copy.run('a')).toBe('ReferenceError: a is not defined');
+  });
+
+  it("can't restore a state from a newer language version", () => {
+    expect(() => restored({ language: LANGUAGE_VERSION + 1, results: [] })).toThrow(RangeError);
+  });
+});
+
+describe('migrations', () => {
+  it('a state without a version is version 1', () => {
+    expect(stateVersion({ results: [] })).toBe(1);
+    expect(migrate({ results: [] }).language).toBe(LANGUAGE_VERSION);
+  });
+
+  it('leaves a current state as it is', () => {
+    const state: InterpreterState = { language: LANGUAGE_VERSION, results: [], functions: ['f(x) = x'] };
+    expect(migrate(state)).toEqual(state);
+  });
+
+  it('1 → 2 drops functions and variables named after the list built-ins', () => {
+    const state = migrate({
+      results: [{ label: 1, ok: true, value: '<function range(x) = x>' }],
+      functions: ['range(x) = x', 'at (x, i) = x', 'f(x) = x', 'lists(x) = x'],
+      variables: [
+        { name: 'len', value: '1' },
+        { name: 'map', value: '"m"' },
+        { name: 'a', value: '2' },
+      ],
+    });
+    expect(state).toEqual({
+      language: 2,
+      results: [{ label: 1, ok: true, value: '<function range(x) = x>' }],
+      functions: ['f(x) = x', 'lists(x) = x'],
+      variables: [{ name: 'a', value: '2' }],
+    });
+    // The result holding a function that can no longer be defined fails when restored.
+    expect(restored(state).run('l1')).toBe("Error: l1 failed: SyntaxError: range is a built-in and can't be redefined");
+  });
+});

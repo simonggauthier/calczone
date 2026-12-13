@@ -17,10 +17,17 @@ Electron + TypeScript desktop app (electron-builder). Tabbed "sheets"; each shee
 
 - `npm start`: clean, build, launch
 - `npm run build`: tsc for main/preload/shared, then `vite build` for the renderer (into `dist/renderer`)
-- `npm run typecheck`: all three tsconfigs, no emit
+- `npm run typecheck`: all three tsconfigs, no emit (tests included)
+- `npm test` / `npm run test:watch`: Vitest unit tests, in Node
 - `npm run pack` / `npm run dist`: unpacked app / installers in `release/`
 
-No tests or linter. Verify UI changes by driving the app (below).
+No linter. Unit tests (`*.test.ts` next to the code, typechecked with it) cover the language
+(`interpreter.test.ts`: tables of entries and what the console shows, via `TestSheet` in
+`worker/test-sheet.ts`), saving and migrating interpreter states, the worker's messages, and the
+renderer's DOM-free parts (`parseSession`, `parseJournal`, which also checks the real journal,
+`InputHistory`). Add cases with every language change; run `npm test` before committing. Built-ins
+that post (`title`, `clear`, `exit`) need `capturePosts()`: Node has no `postMessage`. The UI has
+no tests yet (#16): verify UI changes by driving the app (below).
 
 ## Layout
 
@@ -49,6 +56,7 @@ src/renderer/                    bundled by Vite (vite.config.mts), one class pe
     value.ts                     Value types (List, SheetFunction...), isList, isFunction, typeName
     sheet-globals.ts             built-in sheet functions (sum, avg, s, n, list, range, len, at, map, title, clear, exit)
     format.ts, post.ts           value/error formatting, saveValue; typed postMessage
+    test-sheet.ts                test helpers: TestSheet (entries in, console text out), capturePosts
 ```
 
 ## Behavior worth knowing

@@ -24,6 +24,18 @@
         A variable holding a function is callable. An assignment shows its value and takes an
         l<n>. Variables and user functions share one namespace, last one wins. No language
         version bump: `a = 3` used to be a SyntaxError.
+    - id: 16
+      title: Automated tests
+      notes: >
+        Started: Vitest (`npm test`), reusing the Vite config, with unit tests next to the code.
+        They cover the language (tables of entries and what the console shows), saving,
+        restoring and migrating interpreter states, the worker's messages, and the renderer's
+        DOM-free parts (session and journal parsing, input history). Every language change adds
+        cases. Still to do: the UI, verified so far by driving the app by hand over the Chrome
+        DevTools Protocol. Open: end-to-end tests of the built app (Playwright's Electron
+        support, or the CDP scripts made reusable), or DOM tests of the renderer classes
+        (TabStrip, SheetConsole, Autocomplete) in jsdom/happy-dom with a fake worker and
+        window.session. Then: run them in CI (GitHub Actions)?
     - id: 3
       title: Note taking, written in the language
       notes: >
@@ -110,9 +122,6 @@
       title: Signed builds
     - id: 15
       title: Test the Mac and Linux targets
-    - id: 16
-      title: Automated tests
-      notes: There are none yet; changes are verified by driving the app.
 
 # Features Claude suggests when asked. Moved to Next or Wishes once the user picks them.
 - section: AI suggestions

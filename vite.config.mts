@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig, type Plugin } from 'vite';
 import { parse } from 'yaml';
 
@@ -26,5 +27,10 @@ export default defineConfig({
   },
   worker: {
     format: 'iife',
+  },
+  // Unit tests (npm test): *.test.ts next to the code they test, run in Node. Tests stub worker
+  // globals (postMessage) with vi.stubGlobal; they're restored after each test.
+  test: {
+    unstubGlobals: true,
   },
 });

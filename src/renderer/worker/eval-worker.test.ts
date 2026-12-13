@@ -1,0 +1,78 @@
+// The worker's messages to and from its sheet (messages.ts), with the worker globals stubbed.
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { LANGUAGE_VERSION } from '../language';
+import type { EvalRequest, EvalWorkerMessage } from '../messages';
+import { capturePosts } from './test-sheet';
+
+let posted: EvalWorkerMessage[];
+let send: (request: EvalRequest) => void;
+
+// A fresh worker, as SheetEvaluator starts one.
+beforeEach(async () => {
+  posted = capturePosts();
+  const listeners = new Map<string, (event: unknown) => void>();
+  vi.stubGlobal('addEventListener', (type: string, listener: (event: unknown) => void) => listeners.set(type, listener));
+  vi.resetModules();
+  await import('./eval-worker');
+  send = (request) => listeners.get('message')!({ data: request });
+});
+
+// The posted messages of these types, emptied.
+function take(...types: EvalWorkerMessage['type'][]): EvalWorkerMessage[] {
+  const taken = posted.filter((message) => types.includes(message.type));
+  posted.length = 0;
+  return taken;
+}
+
+describe('eval worker', () => {
+  it('posts the names for autocomplete when it starts', () => {
+    expect(posted).toEqual([{ type: 'globals', globals: expect.arrayContaining([{ name: 'sum', params: '...values' }]) }]);
+  });
+
+  it('answers an entry with its result, then the state and names', () => {
+    posted.length = 0;
+    send({ type: 'eval', id: 7, label: 1, code: 'f(x) = x * 2' });
+    expect(posted.map(({ type }) => type)).toEqual(['result', 'state', 'globals']);
+    expect(posted[0]).toEqual({ type: 'result', id: 7, ok: true, text: '<function f(x) = x * 2>' });
+    expect(posted[1]).toMatchObject({ state: { language: LANGUAGE_VERSION, functions: ['f(x) = x * 2'] } });
+    expect(posted[2]).toMatchObject({ globals: expect.arrayContaining([{ name: 'f', params: 'x' }]) });
+
+    posted.length = 0;
+    send({ type: 'eval', id: 8, label: 2, code: 'l1(' });
+    expect(take('result')).toEqual([{ type: 'result', id: 8, ok: false, text: 'SyntaxError: Unexpected end of input' }]);
+  });
+
+  it("an entry's own messages come before its result", () => {
+    posted.length = 0;
+    send({ type: 'eval', id: 1, label: 1, code: 'title("Budget")' });
+    expect(take('title', 'result')).toEqual([
+      { type: 'title', title: 'Budget' },
+      { type: 'result', id: 1, ok: true, text: '"Budget"' },
+    ]);
+  });
+
+  it('clears the results, functions and variables', () => {
+    send({ type: 'eval', id: 1, label: 1, code: 'a = 1' });
+    posted.length = 0;
+    send({ type: 'clear' });
+    expect(posted).toEqual([
+      { type: 'state', state: { language: LANGUAGE_VERSION, results: [], functions: [], variables: [] } },
+      { type: 'globals', globals: expect.not.arrayContaining([{ name: 'a' }]) },
+    ]);
+  });
+
+  it("doesn't post back a restored state it didn't change", () => {
+    posted.length = 0;
+    send({ type: 'restore', state: { language: LANGUAGE_VERSION, results: [], variables: [{ name: 'a', value: '1' }] } });
+    expect(posted).toEqual([{ type: 'globals', globals: expect.arrayContaining([{ name: 'a' }]) }]);
+  });
+
+  it('posts a migrated state, for the renderer to save', () => {
+    posted.length = 0;
+    send({ type: 'restore', state: { results: [], functions: ['len(x) = x'] } });
+    expect(take('state')).toEqual([
+      { type: 'state', state: { language: LANGUAGE_VERSION, results: [], functions: [], variables: [] } },
+    ]);
+  });
+});
