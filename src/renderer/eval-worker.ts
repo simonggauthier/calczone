@@ -105,6 +105,10 @@
     }
   }
 
+  // Built-in sheet functions (sum, avg, ...). Loaded after the handlers above so console
+  // output and load errors reach the sheet. Synchronous, so it finishes before any entry runs.
+  importScripts('sheet-globals.js');
+
   addEventListener('message', (e: MessageEvent<EvalRequest>) => {
     void evaluate(e.data);
   });

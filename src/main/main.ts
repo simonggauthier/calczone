@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu } from 'electron';
 import path from 'node:path';
 
 function createWindow(): void {
@@ -28,6 +28,8 @@ app.whenReady().then(() => {
     });
   }
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+
+  ipcMain.handle('app:quit', () => app.quit());
 
   createWindow();
 

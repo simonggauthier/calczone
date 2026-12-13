@@ -11,4 +11,6 @@ type LogLevel = 'log' | 'info' | 'warn' | 'error' | 'debug';
 
 type EvalWorkerMessage =
   | { type: 'log'; level: LogLevel; text: string }
-  | { type: 'result'; id: number; ok: boolean; text: string };
+  | { type: 'result'; id: number; ok: boolean; text: string }
+  // Sheet called exit(): quit the app.
+  | { type: 'exit' };

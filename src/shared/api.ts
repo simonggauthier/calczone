@@ -4,3 +4,8 @@ export interface VersionsApi {
   chrome: () => string;
   electron: () => string;
 }
+
+// App-level actions, exposed to the renderer as `window.app`; handled in the main process.
+export interface AppApi {
+  quit: () => Promise<void>;
+}

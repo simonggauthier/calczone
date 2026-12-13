@@ -3,5 +3,5 @@ import { cpSync } from 'node:fs';
 
 cpSync('src/renderer', 'dist/renderer', {
   recursive: true,
-  filter: (src) => !src.endsWith('.ts'),
+  filter: (src) => !src.endsWith('.ts') && !src.endsWith('tsconfig.json'),
 });

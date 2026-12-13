@@ -1,5 +1,5 @@
-import { contextBridge } from 'electron';
-import type { VersionsApi } from '../shared/api';
+import { contextBridge, ipcRenderer } from 'electron';
+import type { AppApi, VersionsApi } from '../shared/api';
 
 // Expose a minimal, explicit API to the renderer.
 const versions: VersionsApi = {
@@ -9,3 +9,9 @@ const versions: VersionsApi = {
 };
 
 contextBridge.exposeInMainWorld('versions', versions);
+
+const appApi: AppApi = {
+  quit: () => ipcRenderer.invoke('app:quit'),
+};
+
+contextBridge.exposeInMainWorld('app', appApi);

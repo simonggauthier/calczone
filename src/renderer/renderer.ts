@@ -142,6 +142,8 @@ function createConsole(panel: HTMLElement): SheetConsole {
       const message = e.data;
       if (message.type === 'log') {
         appendLine(`console-log console-${message.level}`, message.text);
+      } else if (message.type === 'exit') {
+        void window.app.quit();
       } else {
         running.delete(message.id);
         updateRunning();

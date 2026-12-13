@@ -22,7 +22,9 @@ src/renderer/index.html           page shell (tab bar + panels container), stric
 src/renderer/styles.css           all styles; uses system colors (Canvas/CanvasText) for light/dark
 src/renderer/renderer.ts          tabs (open/close/cycle) and each sheet's console UI
 src/renderer/eval-worker.ts       per-sheet Web Worker that evaluates console input and formats results
+src/renderer/sheet-globals.ts     built-in functions installed as globals in every sheet (sum, avg, range)
 src/renderer/eval-messages.d.ts   ambient types for renderer <-> worker messages
+src/renderer/worker-env.d.ts      worker-only globals missing from the DOM lib (importScripts)
 src/renderer/global.d.ts          declares the preload API on `Window`
 scripts/copy-static.mjs           copies non-.ts renderer files into dist/renderer
 electron-builder.yml              packaging config
@@ -36,6 +38,7 @@ electron-builder.yml              packaging config
 - Console input: Enter evaluates, Shift+Enter inserts a newline, Up/Down walk history (from the first/last line of the input), Ctrl+L clears output, Esc stops a running evaluation.
 - Each sheet has its own worker, so its own globals. `x = 1`, `var`, and `function` declarations persist between entries; top-level `let`/`const` don't (indirect `eval` scopes them to the entry). Top-level `await` isn't supported; a returned promise is awaited instead.
 - Entries are numbered per sheet. A successful result is stored in the global `l<n>` (e.g. `l3`, awaited if it's a promise) and shown as `l3 ← …`. Failed entries still use up a number but define nothing. Numbering keeps going after Ctrl+L and Esc.
+- Built-in sheet functions live in `sheet-globals.ts`: add an entry to its `sheetGlobals` object. The worker loads it with `importScripts` before any entry runs (so a restarted worker gets them again). They're non-enumerable but writable, so a sheet can shadow one for itself. Don't use names like `l<n>`.
 - Stopping (Esc) terminates the worker and starts a fresh one, which resets that sheet's variables. Closing a tab terminates its worker.
 - `console.*` calls and uncaught errors from later callbacks (timers, rejected promises) inside the worker are forwarded to the sheet's output.
 - Menu: File > Exit always; View (reload, DevTools) only when `!app.isPackaged`.
@@ -45,7 +48,7 @@ electron-builder.yml              packaging config
 - Security settings are deliberate: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, and a strict CSP in `index.html` (`'self'` only; no inline scripts/styles, no `'unsafe-eval'`). Keep them.
 - The renderer reaches privileged functionality only through the preload's `contextBridge`. To add an API: define its type in `src/shared/api.ts`, implement it in `preload.ts`, and declare it on `Window` in `src/renderer/global.d.ts`. Anything needing Node or the OS goes in the main process via IPC (`ipcMain.handle` / `ipcRenderer.invoke`), not in the preload.
 - Because of `sandbox: true`, the preload can only `require('electron')` (plus a few built-ins). It can't import other runtime modules; `import type` is fine.
-- Two tsconfigs: `tsconfig.json` (main, preload, shared; Node types, `nodenext`) and `tsconfig.renderer.json` (renderer, shared; DOM types, no Node types). Both extend `tsconfig.base.json` (strict).
+- Two tsconfigs: `tsconfig.json` (main, preload, shared; Node types, `nodenext`) and `src/renderer/tsconfig.json` (renderer, shared; DOM types, no Node types). Both extend `tsconfig.base.json` (strict).
 - The renderer is loaded as a classic `<script>` with no bundler, so renderer `.ts` files must not use runtime `import`/`export`. Even `import type` turns a file into a module (TS emits `export {}`), so types shared between `renderer.ts` and `eval-worker.ts` live in ambient `.d.ts` files. Adding a bundler (e.g. Vite) is the intended next step once the renderer needs multiple modules or npm packages.
 - User code is evaluated only in the per-sheet Web Worker, never in the page. Workers loaded from `file://` don't inherit the page's CSP, so `eval` works there while the page keeps blocking it. The worker also has no DOM or preload access, and a runaway loop can't freeze the UI.
 - The worker only sends back strings (formatting happens in the worker), so arbitrary values never need to be structured-cloneable.
