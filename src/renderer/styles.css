@@ -1,6 +1,6 @@
 :root {
   color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  font-family: 'consolas';
   font-size: 20px; /* base size: everything else scales from this via rem/em */
 }
 
@@ -34,13 +34,13 @@ body {
   padding: 6px 4px 6px 16px;
   border: none;
   background: none;
-  color: inherit;
+  color: #ddd;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .tab.active .tab-title {
-  font-weight: 600;
+  color: #fff;
 }
 
 .tab-close {
@@ -114,6 +114,11 @@ body {
 .console-log,
 .console-error {
   padding-left: 1.5em;
+}
+
+/* A failed entry's error starts with its label (`l3 ← ...`), like a result. */
+.console-error:has(> .console-label) {
+  padding-left: 0;
 }
 
 .console-result {

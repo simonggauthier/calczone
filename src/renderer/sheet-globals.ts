@@ -29,6 +29,21 @@
       return result;
     },
 
+    // Renames the sheet's tab; title() or title('') restores the default name. Returns the title.
+    title(text: unknown = ''): string {
+      const title = String(text).trim();
+      const message: EvalWorkerMessage = { type: 'title', title };
+      postMessage(message);
+      return title;
+    },
+
+    // Clears the sheet's output and its l<n> results, like Ctrl+L; numbering restarts at l1.
+    // The sheet's renderer does the clearing, so the calling entry's own result is dropped too.
+    clear(): void {
+      const message: EvalWorkerMessage = { type: 'clear' };
+      postMessage(message);
+    },
+
     // Quits the app. The worker can't reach Electron, so it asks the sheet's renderer to.
     exit(): void {
       const message: EvalWorkerMessage = { type: 'exit' };

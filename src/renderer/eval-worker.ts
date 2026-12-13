@@ -92,16 +92,33 @@
     post({ type: 'log', level: 'error', text: formatError(e.reason) });
   });
 
-  async function evaluate({ id, code }: EvalRequest): Promise<void> {
+  // Incremented by each clear, so an entry that was running during a clear doesn't store its
+  // result afterwards (its `l<n>` may by then belong to a newer entry).
+  let generation = 0;
+
+  async function evaluate(id: number, label: number, code: string): Promise<void> {
+    const startGeneration = generation;
+    // Expose the result, or what the entry threw, as `l<label>` (e.g. `l3`) so later entries
+    // can refer to it.
+    const store = (value: unknown) => {
+      if (generation === startGeneration) (globalThis as Record<string, unknown>)[`l${label}`] = value;
+    };
+    let result: unknown;
     try {
       // Indirect eval runs in global scope, so `x = 1` and `var x = 1` persist between entries.
-      let result: unknown = (0, eval)(code);
+      result = (0, eval)(code);
       if (result instanceof Promise) result = await result;
-      // Expose the result as `l<id>` (e.g. `l3`) so later entries can refer to it.
-      (globalThis as Record<string, unknown>)[`l${id}`] = result;
+    } catch (error) {
+      store(error);
+      post({ type: 'result', id, ok: false, text: formatError(error) });
+      return;
+    }
+    store(result);
+    try {
       post({ type: 'result', id, ok: true, text: format(result) });
     } catch (error) {
-      post({ type: 'result', id, ok: false, text: formatError(error) });
+      // Formatting can run sheet code (e.g. a getter that throws); the result is still stored.
+      post({ type: 'result', id, ok: true, text: `[unformattable: ${formatError(error)}]` });
     }
   }
 
@@ -109,7 +126,18 @@
   // output and load errors reach the sheet. Synchronous, so it finishes before any entry runs.
   importScripts('sheet-globals.js');
 
+  function clearResults(): void {
+    generation++;
+    for (const key of Object.keys(globalThis)) {
+      // Reflect.deleteProperty, unlike `delete` in strict mode, doesn't throw if the sheet
+      // declared one of these with `var` (non-configurable).
+      if (/^l\d+$/.test(key)) Reflect.deleteProperty(globalThis, key);
+    }
+  }
+
   addEventListener('message', (e: MessageEvent<EvalRequest>) => {
-    void evaluate(e.data);
+    const request = e.data;
+    if (request.type === 'clear') clearResults();
+    else void evaluate(request.id, request.label, request.code);
   });
 }

@@ -41,7 +41,7 @@ function closeTab(tab: Tab): void {
 
 function openTab(): void {
   sheetCount += 1;
-  const title = `Sheet ${sheetCount}`;
+  const defaultTitle = `Sheet ${sheetCount}`;
   const id = `sheet-${sheetCount}`;
 
   const element = document.createElement('div');
@@ -49,7 +49,6 @@ function openTab(): void {
 
   const button = document.createElement('button');
   button.className = 'tab-title';
-  button.textContent = title;
   button.setAttribute('role', 'tab');
   button.setAttribute('aria-controls', id);
 
@@ -57,7 +56,14 @@ function openTab(): void {
   close.className = 'tab-close';
   close.textContent = '×';
   close.title = 'Close tab (Ctrl+W)';
-  close.setAttribute('aria-label', `Close ${title}`);
+
+  // An empty title (e.g. `title('')` in the sheet) restores the default one.
+  function setTitle(title: string): void {
+    title ||= defaultTitle;
+    button.textContent = title;
+    close.setAttribute('aria-label', `Close ${title}`);
+  }
+  setTitle(defaultTitle);
 
   element.append(button, close);
 
@@ -66,7 +72,7 @@ function openTab(): void {
   panel.id = id;
   panel.setAttribute('role', 'tabpanel');
 
-  const tab: Tab = { element, button, panel, console: createConsole(panel) };
+  const tab: Tab = { element, button, panel, console: createConsole(panel, setTitle) };
   button.addEventListener('click', () => activateTab(tab));
   close.addEventListener('click', () => closeTab(tab));
 
@@ -84,7 +90,7 @@ interface SheetConsole {
   dispose(): void;
 }
 
-function createConsole(panel: HTMLElement): SheetConsole {
+function createConsole(panel: HTMLElement, setTitle: (title: string) => void): SheetConsole {
   const root = document.createElement('div');
   root.className = 'console';
 
@@ -117,8 +123,10 @@ function createConsole(panel: HTMLElement): SheetConsole {
   panel.append(root);
 
   let worker: Worker;
-  let nextId = 1; // entry number; results are stored as `l<id>` in the worker
-  const running = new Set<number>();
+  let nextId = 1; // identifies entries to the worker; never reused
+  let nextLabel = 1; // entry number shown to the user; results are stored as `l<label>` in the worker
+  const running = new Map<number, number>(); // entry id → label
+  const dropped = new Set<number>(); // running entries whose result was cleared before it arrived
 
   const history: string[] = [];
   let historyIndex = 0; // history.length means "the current draft"
@@ -157,21 +165,40 @@ function createConsole(panel: HTMLElement): SheetConsole {
         appendLine(`console-log console-${message.level}`, message.text);
       } else if (message.type === 'globals') {
         completions = message.globals;
+      } else if (message.type === 'title') {
+        setTitle(message.title);
+      } else if (message.type === 'clear') {
+        clear();
       } else if (message.type === 'exit') {
         void window.app.quit();
       } else {
+        const label = running.get(message.id);
         running.delete(message.id);
         updateRunning();
-        if (message.ok) appendLine('console-result', message.text, `l${message.id}`);
-        else appendLine('console-error', message.text);
+        if (dropped.delete(message.id)) return;
+        appendLine(message.ok ? 'console-result' : 'console-error', message.text, `l${label}`);
       }
     });
+  }
+
+  function postRequest(request: EvalRequest): void {
+    worker.postMessage(request);
+  }
+
+  // Ctrl+L or clear(): empties the output, deletes the `l<n>` results and restarts numbering
+  // at l1. Entries still running finish, but their results are dropped.
+  function clear(): void {
+    output.replaceChildren();
+    for (const id of running.keys()) dropped.add(id);
+    nextLabel = 1;
+    postRequest({ type: 'clear' });
   }
 
   // Terminating is the only way to interrupt a busy worker; its globals are lost with it.
   function stop(): void {
     worker.terminate();
     running.clear();
+    dropped.clear();
     updateRunning();
     appendLine('console-error', 'Evaluation stopped. Variables in this sheet were reset.');
     startWorker();
@@ -236,10 +263,13 @@ function createConsole(panel: HTMLElement): SheetConsole {
     showSuggestions();
   }
 
-  // Replaces the word being typed with the function name and an opening parenthesis.
+  // Replaces the word being typed with the function name and an opening parenthesis, or with
+  // both parentheses if the function takes no parameters.
   function accept(index: number): void {
     const current = wordAtCaret();
-    if (current) input.setRangeText(`${matches[index].name}(`, current.start, input.selectionStart, 'end');
+    const { name, params } = matches[index];
+    const text = params.trim() ? `${name}(` : `${name}()`;
+    if (current) input.setRangeText(text, current.start, input.selectionStart, 'end');
     hideSuggestions();
   }
 
@@ -253,10 +283,11 @@ function createConsole(panel: HTMLElement): SheetConsole {
     input.value = '';
     appendLine('console-entry', code);
     output.scrollTop = output.scrollHeight;
-    const request: EvalRequest = { id: nextId++, code };
-    running.add(request.id);
+    const id = nextId++;
+    const label = nextLabel++;
+    running.set(id, label);
     updateRunning();
-    worker.postMessage(request);
+    postRequest({ type: 'eval', id, label, code });
   }
 
   function recall(step: number): void {
@@ -271,7 +302,7 @@ function createConsole(panel: HTMLElement): SheetConsole {
 
   // While suggestions are shown, Up/Down pick one, Tab or Enter accepts it and Esc dismisses them.
   // Otherwise Enter evaluates, Shift+Enter inserts a newline, Up/Down walk the history
-  // (from the first/last line), Esc stops a running evaluation, Ctrl+L clears the output.
+  // (from the first/last line), Esc stops a running evaluation, Ctrl+L clears the sheet.
   input.addEventListener('keydown', (e) => {
     const plain = !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey;
     if (matches.length > 0 && plain && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
@@ -297,7 +328,7 @@ function createConsole(panel: HTMLElement): SheetConsole {
       stop();
     } else if (e.key.toLowerCase() === 'l' && e.ctrlKey && !e.shiftKey && !e.altKey) {
       e.preventDefault();
-      output.replaceChildren();
+      clear();
     }
   });
 

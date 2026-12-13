@@ -22,7 +22,7 @@ src/renderer/index.html           page shell (tab bar + panels container), stric
 src/renderer/styles.css           all styles; uses system colors (Canvas/CanvasText) for light/dark
 src/renderer/renderer.ts          tabs (open/close/cycle) and each sheet's console UI
 src/renderer/eval-worker.ts       per-sheet Web Worker that evaluates console input and formats results
-src/renderer/sheet-globals.ts     built-in functions installed as globals in every sheet (sum, avg, range)
+src/renderer/sheet-globals.ts     built-in functions installed as globals in every sheet (sum, avg, range, title, clear, exit)
 src/renderer/eval-messages.d.ts   ambient types for renderer <-> worker messages
 src/renderer/worker-env.d.ts      worker-only globals missing from the DOM lib (importScripts)
 src/renderer/global.d.ts          declares the preload API on `Window`
@@ -35,10 +35,10 @@ electron-builder.yml              packaging config
 ## Behavior
 
 - Tabs: Ctrl+T opens a sheet, Ctrl+W closes one (the last sheet can't be closed), Ctrl+Tab / Ctrl+Shift+Tab cycle. Activating a tab focuses its console input.
-- Console input: Enter evaluates, Shift+Enter inserts a newline, Up/Down walk history (from the first/last line of the input), Ctrl+L clears output, Esc stops a running evaluation.
-- Autocomplete: typing an identifier shows the built-in sheet functions that start with it (with their parameters) above the input. Up/Down pick, Tab or Enter inserts `name(`, Esc dismisses. The worker reports the list (`globals` message from `sheet-globals.ts`); parameter lists are read from the compiled function source.
+- Console input: Enter evaluates, Shift+Enter inserts a newline, Up/Down walk history (from the first/last line of the input), Ctrl+L clears the sheet (same as `clear()`), Esc stops a running evaluation.
+- Autocomplete: typing an identifier shows the built-in sheet functions that start with it (with their parameters) above the input. Up/Down pick, Tab or Enter inserts `name(` (or `name()` if it takes no parameters), Esc dismisses. The worker reports the list (`globals` message from `sheet-globals.ts`); parameter lists are read from the compiled function source.
 - Each sheet has its own worker, so its own globals. `x = 1`, `var`, and `function` declarations persist between entries; top-level `let`/`const` don't (indirect `eval` scopes them to the entry). Top-level `await` isn't supported; a returned promise is awaited instead.
-- Entries are numbered per sheet. A successful result is stored in the global `l<n>` (e.g. `l3`, awaited if it's a promise) and shown as `l3 ← …`. Failed entries still use up a number but define nothing. Numbering keeps going after Ctrl+L and Esc.
+- Entries are numbered per sheet. A successful result is stored in the global `l<n>` (e.g. `l3`, awaited if it's a promise) and shown as `l3 ← …`. A failed entry stores what it threw in its `l<n>` (e.g. the `ReferenceError`) and its error line shows the label too. Numbering keeps going after Esc. Ctrl+L / `clear()` empty the output, delete the `l<n>` globals and restart numbering at `l1`; entries still running then finish without storing or showing a result. Internally each entry also has a never-reused `id` (matches it to its result) separate from its `label` (the `n` in `l<n>`).
 - Built-in sheet functions live in `sheet-globals.ts`: add an entry to its `sheetGlobals` object. The worker loads it with `importScripts` before any entry runs (so a restarted worker gets them again). They're non-enumerable but writable, so a sheet can shadow one for itself. Don't use names like `l<n>`.
 - Stopping (Esc) terminates the worker and starts a fresh one, which resets that sheet's variables. Closing a tab terminates its worker.
 - `console.*` calls and uncaught errors from later callbacks (timers, rejected promises) inside the worker are forwarded to the sheet's output.
