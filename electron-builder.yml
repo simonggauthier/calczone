@@ -19,6 +19,8 @@ win:
 
 nsis:
   oneClick: false
+  # The shortcuts are capitalized; everything else (exe, folders, data) stays lowercase.
+  shortcutName: Calczone
   perMachine: false
   allowToChangeInstallationDirectory: true
   artifactName: ${productName}-setup-${version}.${ext}

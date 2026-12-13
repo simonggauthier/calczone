@@ -51,6 +51,7 @@ function createWindow(): void {
   const win = new BrowserWindow({
     width: 900,
     height: 650,
+    title: 'Calczone', // the page title, shown until it loads
     backgroundColor: windowBackground(),
     webPreferences: {
       preload: path.join(__dirname, '../preload/preload.js'),

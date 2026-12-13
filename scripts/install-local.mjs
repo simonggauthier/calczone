@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const NAME = 'calczone';
+// Only the shortcut, which the Start Menu shows, is capitalized, like the window title.
+const SHORTCUT_NAME = 'Calczone';
 const source = path.resolve(import.meta.dirname, '..', 'release', 'win-unpacked');
 
 function fail(message) {
@@ -17,7 +19,7 @@ function fail(message) {
 if (process.platform !== 'win32') fail('install-local only supports Windows.');
 
 const installDir = path.join(process.env.LOCALAPPDATA, 'Programs', NAME);
-const shortcut = path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${NAME}.lnk`);
+const shortcut = path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${SHORTCUT_NAME}.lnk`);
 
 // A running calczone.exe locks its folder: renaming it fails with EPERM or EBUSY.
 function moveAside(dir) {
@@ -50,7 +52,7 @@ function install() {
   const old = moveAside(installDir);
   fs.cpSync(source, installDir, { recursive: true });
   if (old) fs.rmSync(old, { recursive: true, force: true });
-  // Recreated rather than overwritten, so its file name's case follows NAME.
+  // Recreated rather than overwritten, so its file name's case follows SHORTCUT_NAME.
   fs.rmSync(shortcut, { force: true });
   createShortcut(shortcut, path.join(installDir, `${NAME}.exe`));
   console.log(`Installed ${NAME} in ${installDir}, with a Start Menu shortcut.`);

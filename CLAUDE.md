@@ -21,7 +21,7 @@ Electron + TypeScript desktop app (electron-builder). Tabbed "sheets"; each shee
 - `npm run typecheck`: all three tsconfigs, no emit (tests included)
 - `npm test` / `npm run test:watch`: Vitest unit and DOM tests, in Node
 - `npm run pack` / `npm run dist`: unpacked app / installers in `release/`
-- `npm run install-local` / `npm run uninstall-local`: pack, then copy the unpacked app to `%LOCALAPPDATA%/Programs/calczone` with a Start Menu shortcut (`scripts/install-local.mjs`, Windows only; fails while calczone runs) / remove both. The user's personal copy: don't uninstall it or kill `calczone.exe` unasked.
+- `npm run install-local` / `npm run uninstall-local`: pack, then copy the unpacked app to `%LOCALAPPDATA%/Programs/calczone` with a Start Menu shortcut (`scripts/install-local.mjs`, Windows only; fails while calczone runs) / remove both. The shortcut and the window title say `Calczone`; everything else (exe, folders, data) is lowercase. The user's personal copy: don't uninstall it or kill `calczone.exe` unasked.
 
 No linter. Unit tests (`*.test.ts` next to the code, typechecked with it) cover the language
 (`interpreter.test.ts`: tables of entries and what the console shows, via `TestSheet` in
