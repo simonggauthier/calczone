@@ -295,6 +295,18 @@
       title: Signed builds
     - id: 15
       title: Test the Mac and Linux targets
+    - id: 23
+      title: Anonymous functions (x => x^2)
+      notes: >
+        Function values without a name, to pass to map() (and plot(), filter() later) without
+        defining a named one first. Also to fix a function's arguments when passing it: with
+        f(x) = x() + 2 and f2(x) = x + 1, today f(f2) fails (x() takes 1 argument) and needs a
+        named wrapper, g() = f2(5), then f(g); this would be f(() => f2(5)). Moved from AI
+        suggestions. Open: the syntax (x => x^2, (x, y) => x + y, () => ...); whether the body
+        sees only its parameters, like user functions, or also captures the enclosing function's
+        parameters (a closure: inside h(v) = f(() => f2(v)) it needs v). Capturing makes the
+        function more than its source text, so saving it would also need the captured values
+        (saveValue), and the format would change.
 
 # Features Claude suggests when asked. Moved to Next or Wishes once the user picks them.
 - section: AI suggestions
@@ -330,11 +342,6 @@
       notes: >
         Colour numbers, strings, names and operators. The renderer would need its own copy of the
         lexer (or the worker sends back token spans). Also flag unbalanced parentheses.
-    - id: 23
-      title: Anonymous functions (x => x^2)
-      notes: >
-        Function values without a name, to pass to plot() now and to map/filter once lists
-        exist. Same rule as user functions: the body sees only its parameters.
     - id: 24
       title: help(name)
       notes: >

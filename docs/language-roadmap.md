@@ -93,6 +93,9 @@ comparisons, `if` and loops.
   `LANGUAGE_VERSION`, and the migration deletes all saved user functions, along with the
   results and variables holding one.
 - **Later:** multi-line bodies, once there are statements to put in them.
+- **Maybe:** anonymous functions (`x => x^2`, `() => f2(5)`), to pass to `map` or to fix a
+  function's arguments without naming a wrapper. Open: whether they capture the enclosing
+  function's parameters (closures), which saving would have to store. See journal #23.
 
 ## 4. Strings and lists
 
