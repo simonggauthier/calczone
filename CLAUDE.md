@@ -76,3 +76,7 @@ curl -s localhost:9333/json   # page's webSocketDebuggerUrl
 - Use `Runtime.evaluate` to set `.console-input` values and dispatch `keydown` events (`Enter`, `Escape`, `ctrlKey` + `t`), then read `.console-line` elements. `Page.captureScreenshot` returns a base64 PNG.
 - `Runtime.evaluate` bypasses the page CSP, so it can't be used to confirm that `eval` is blocked in the page.
 - Stop the app afterwards with `taskkill //IM electron.exe //F` (from Git Bash).
+
+## Git
+
+- When asked to commit, commit everything in the working tree, including the user's own uncommitted changes, not just the changes Claude made.

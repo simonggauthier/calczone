@@ -1,6 +1,7 @@
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
+  font-size: 20px; /* base size: everything else scales from this via rem/em */
 }
 
 body {
@@ -83,7 +84,7 @@ body {
   flex-direction: column;
   height: 100%;
   font-family: ui-monospace, Consolas, monospace;
-  font-size: 13px;
+  font-size: 0.85rem;
 }
 
 .console-output {
