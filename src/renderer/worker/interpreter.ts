@@ -1,12 +1,12 @@
 import type { InterpreterState } from '../messages';
 import type { BinaryOperator, Expression } from './ast';
-import { format, formatError } from './format';
+import { format, formatError, parseFormatted } from './format';
 import { Lexer } from './lexer';
 import { Parser } from './parser';
 import { findSheetGlobal } from './sheet-globals';
 
 // A sheet value. `undefined` is what a built-in with nothing to return gives (e.g. `clear()`).
-export type Value = number | undefined;
+export type Value = number | string | undefined;
 
 // An entry's outcome, kept as `l<label>`. The error is kept formatted, as it's shown.
 type Result = { ok: true; value: Value } | { ok: false; error: string };
@@ -15,6 +15,7 @@ type Result = { ok: true; value: Value } | { ok: false; error: string };
 const RESULT_NAME = /^l([1-9]\d*)$/;
 
 // Evaluates a sheet's entries and keeps their results, so later entries can refer to them.
+// Types are strict: operands are checked (`number`, `add`), never converted.
 export class Interpreter {
   private readonly results = new Map<number, Result>();
 
@@ -45,14 +46,14 @@ export class Interpreter {
     };
   }
 
-  // Replaces the results with saved ones. `format` output parses back exactly (incl. -0, NaN).
+  // Replaces the results with saved ones.
   restore(state: InterpreterState): void {
     this.results.clear();
     for (const saved of state.results) {
       this.results.set(
         saved.label,
         saved.ok
-          ? { ok: true, value: saved.value === null ? undefined : Number(saved.value) }
+          ? { ok: true, value: saved.value === null ? undefined : parseFormatted(saved.value) }
           : { ok: false, error: saved.error },
       );
     }
@@ -61,6 +62,7 @@ export class Interpreter {
   private evaluateExpression(expression: Expression): Value {
     switch (expression.kind) {
       case 'number':
+      case 'string':
         return expression.value;
       case 'reference':
         return this.lookUp(expression.name);
@@ -69,16 +71,33 @@ export class Interpreter {
         return expression.operator === '-' ? -operand : operand;
       }
       case 'binary':
+        if (expression.operator === '+') return this.add(expression.left, expression.right);
         return applyBinary(expression.operator, this.number(expression.left), this.number(expression.right));
       case 'call':
         return this.call(expression);
     }
   }
 
+  // `+` adds two numbers or joins two strings. Mixing them is an error.
+  private add(left: Expression, right: Expression): number | string {
+    const a = this.defined(left);
+    const b = this.defined(right);
+    if (typeof a === 'number' && typeof b === 'number') return a + b;
+    if (typeof a === 'string' && typeof b === 'string') return a + b;
+    throw new TypeError(`+ needs two numbers or two strings, got a ${typeof a} and a ${typeof b}`);
+  }
+
   // Evaluates an operand, which must have a value.
-  private number(expression: Expression): number {
+  private defined(expression: Expression): number | string {
     const value = this.evaluateExpression(expression);
     if (value === undefined) throw new TypeError(`${describe(expression)} has no value`);
+    return value;
+  }
+
+  // Evaluates an operand, which must be a number.
+  private number(expression: Expression): number {
+    const value = this.defined(expression);
+    if (typeof value === 'string') throw new TypeError(`${describe(expression)} is a string, not a number`);
     return value;
   }
 
@@ -130,5 +149,6 @@ function applyBinary(operator: BinaryOperator, left: number, right: number): num
 function describe(expression: Expression): string {
   if (expression.kind === 'call') return `${expression.name}()`;
   if (expression.kind === 'reference') return expression.name;
+  if (expression.kind === 'string') return format(expression.value);
   return 'operand';
 }

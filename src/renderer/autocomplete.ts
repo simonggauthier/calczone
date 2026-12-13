@@ -73,12 +73,13 @@ export class Autocomplete {
     this.hide();
   }
 
-  // The identifier being typed: ends at the caret, isn't a property (`x.su`), and isn't
-  // followed by more identifier characters.
+  // The identifier being typed: ends at the caret, isn't a property (`x.su`) or inside a string
+  // literal, and isn't followed by more identifier characters.
   private wordAtCaret(): { start: number; word: string } | undefined {
     const { value, selectionStart, selectionEnd } = this.input;
     if (selectionStart !== selectionEnd) return undefined;
     if (/^[\w$]/.test(value.slice(selectionEnd))) return undefined;
+    if (endsInString(value.slice(0, selectionStart))) return undefined;
     const match = /(?<![\w$.])[A-Za-z_$][\w$]*$/.exec(value.slice(0, selectionStart));
     return match ? { start: match.index, word: match[0] } : undefined;
   }
@@ -112,4 +113,10 @@ export class Autocomplete {
     });
     return item;
   }
+}
+
+// Whether `text` ends inside a string literal: an opening quote is left once the complete
+// literals (with their escapes) are removed.
+function endsInString(text: string): boolean {
+  return text.replace(/"(?:[^"\\]|\\[\s\S])*"/g, '').includes('"');
 }

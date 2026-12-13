@@ -7,6 +7,12 @@ possible: JS closures can't be serialized in general.
 
 The language grows in phases.
 
+**Strict types, in every phase.** No implicit conversions: an operator only works on the types
+it's defined for, and anything else is a `TypeError`. Arithmetic is between numbers only, `+`
+joins two strings, and nothing mixes a number with another type (`"a" + 1`, `-"a"`,
+`sum("2")` all throw). New types (lists) and operators (comparisons) follow the same rule.
+Conversions, when added, are explicit built-ins (e.g. `str(3)`).
+
 ## 1. Arithmetic (done)
 
 - Number literals (`3`, `.5`, `1e3`). Values are plain floats (JS numbers).
@@ -30,6 +36,9 @@ The language grows in phases.
 
 ## 4. Strings and lists
 
+- **Strings (done):** `"..."` literals with JSON's escapes, shown as JSON so they can be typed
+  back in. `+` joins two strings; mixing a string and a number with `+` is a
+  `TypeError`, as is any other operator on a string.
 - Bring back `title("…")` and `range(start, end, step)`, which existed in the JS version.
 - Then, possibly: comparisons, `if`, and loops. Esc already stops a runaway loop by
   terminating the worker.

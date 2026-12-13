@@ -16,7 +16,8 @@ export interface InterpreterState {
   results: SavedResult[];
 }
 
-// A stored `l<label>` result. Values are strings because JSON can't hold NaN, ±Infinity or -0.
+// A stored `l<label>` result. Values are saved as the console shows them (strings quoted), since
+// JSON can't hold NaN, ±Infinity or -0.
 export type SavedResult =
   | { label: number; ok: true; value: string | null } // null: no value (undefined)
   | { label: number; ok: false; error: string }; // formatted, e.g. "TypeError: ..."

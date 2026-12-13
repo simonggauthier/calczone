@@ -49,6 +49,7 @@ export class Parser {
   private parsePrefix(): Expression {
     const token = this.next();
     if (token.kind === 'number') return { kind: 'number', value: Number(token.text) };
+    if (token.kind === 'string') return { kind: 'string', value: token.value };
     if (token.kind === 'identifier') {
       if (!this.at('(')) return { kind: 'reference', name: token.text, column: token.column };
       this.position++;
@@ -104,6 +105,7 @@ export class Parser {
 
   private unexpected(token: Token): SyntaxError {
     if (token.kind === 'eof') return new SyntaxError('Unexpected end of input');
+    if (token.kind === 'string') return new SyntaxError(`Unexpected string at column ${token.column}`);
     return new SyntaxError(`Unexpected '${token.text}' at column ${token.column}`);
   }
 }

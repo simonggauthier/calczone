@@ -5,6 +5,7 @@ export type BinaryOperator = '+' | '-' | '*' | '/' | '%' | '^';
 
 export type Expression =
   | { kind: 'number'; value: number }
+  | { kind: 'string'; value: string }
   // A name on its own: an entry result such as `l3`.
   | { kind: 'reference'; name: string; column: number }
   | { kind: 'unary'; operator: UnaryOperator; operand: Expression }

@@ -1,16 +1,18 @@
 // Splits an entry's source into tokens for the Parser. Columns are 1-based, for error messages.
 
-export type TokenKind = 'number' | 'identifier' | 'punctuation' | 'eof';
-
-export interface Token {
-  kind: TokenKind;
-  text: string;
-  column: number;
-}
+export type Token =
+  | { kind: 'number' | 'identifier' | 'punctuation' | 'eof'; text: string; column: number }
+  // `text` is the literal as written, quotes and escapes included; `value` is what it stands for.
+  | { kind: 'string'; text: string; value: string; column: number };
 
 const NUMBER = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
 const IDENTIFIER = /[A-Za-z_]\w*/y;
 const PUNCTUATION = '+-*/%^(),';
+
+// String escapes: JSON's, which is how results show strings, so a shown string can be typed
+// back in. Plus `\uXXXX`.
+const ESCAPES: Record<string, string> = { '"': '"', '\\': '\\', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
+const HEX4 = /[0-9A-Fa-f]{4}/y;
 
 export class Lexer {
   private readonly source: string;
@@ -35,6 +37,7 @@ export class Lexer {
       const identifier = number === undefined ? this.match(IDENTIFIER) : undefined;
       if (number !== undefined) tokens.push({ kind: 'number', text: number, column });
       else if (identifier !== undefined) tokens.push({ kind: 'identifier', text: identifier, column });
+      else if (char === '"') tokens.push(this.string(column));
       else if (PUNCTUATION.includes(char)) {
         tokens.push({ kind: 'punctuation', text: char, column });
         this.position++;
@@ -42,6 +45,29 @@ export class Lexer {
         throw new SyntaxError(`Unexpected character '${char}' at column ${column}`);
       }
     }
+  }
+
+  // A string literal, from its opening quote. It may span lines.
+  private string(column: number): Token {
+    const start = this.position++;
+    let value = '';
+    for (;;) {
+      if (this.position >= this.source.length) throw new SyntaxError(`Unterminated string at column ${column}`);
+      const char = this.source[this.position++];
+      if (char === '"') return { kind: 'string', text: this.source.slice(start, this.position), value, column };
+      value += char === '\\' ? this.escape(column) : char;
+    }
+  }
+
+  // After a backslash: the character the escape stands for.
+  private escape(stringColumn: number): string {
+    const column = this.position; // the backslash's
+    if (this.position >= this.source.length) throw new SyntaxError(`Unterminated string at column ${stringColumn}`);
+    const char = this.source[this.position++];
+    if (Object.hasOwn(ESCAPES, char)) return ESCAPES[char];
+    const hex = char === 'u' ? this.match(HEX4) : undefined;
+    if (hex !== undefined) return String.fromCharCode(parseInt(hex, 16));
+    throw new SyntaxError(`Invalid escape '\\${char}' at column ${column}`);
   }
 
   private skipWhitespace(): void {
