@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, Menu } from 'electron';
 import path from 'node:path';
 
 function createWindow(): void {
@@ -17,6 +17,18 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  const template: Electron.MenuItemConstructorOptions[] = [
+    { label: 'File', submenu: [{ label: 'Exit', role: 'quit' }] },
+  ];
+  // Dev-only: reload and DevTools, hidden in packaged builds.
+  if (!app.isPackaged) {
+    template.push({
+      label: 'View',
+      submenu: [{ role: 'reload' }, { role: 'forceReload' }, { role: 'toggleDevTools' }],
+    });
+  }
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+
   createWindow();
 
   // macOS: re-create a window when the dock icon is clicked and none are open.
