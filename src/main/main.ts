@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // Dev runs keep their own data (session included), so they can't overwrite an installed copy's:
-// on Windows, the packaged app's CalcZone folder and dev's calczone are the same folder.
+// both are named calczone (packaged after productName, dev after package.json's name).
 if (!app.isPackaged) app.setPath('userData', path.join(app.getPath('appData'), 'calczone-dev'));
 
 // The autosaved session: the renderer's JSON, stored as-is.

@@ -1,6 +1,6 @@
 appId: com.calczone.app
-productName: CalcZone
-copyright: Copyright © 2026 CalcZone
+productName: calczone
+copyright: Copyright © 2026 calczone
 
 directories:
   # dist/ is the TypeScript output, so packaged apps go to release/.
@@ -21,10 +21,10 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
-  artifactName: ${productName}-Setup-${version}.${ext}
+  artifactName: ${productName}-setup-${version}.${ext}
 
 portable:
-  artifactName: ${productName}-Portable-${version}.${ext}
+  artifactName: ${productName}-portable-${version}.${ext}
 
 mac:
   target: dmg

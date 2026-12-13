@@ -37,7 +37,7 @@ async function start(): Promise<void> {
     const json = await window.session.load();
     session = parseSession(json);
     if (json !== null && !session) {
-      console.warn('The saved session is corrupt or from a newer CalcZone: setting it aside.');
+      console.warn('The saved session is corrupt or from a newer calczone: setting it aside.');
       await window.session.setAside();
     }
   } catch (error) {

@@ -1,12 +1,12 @@
 // Installs the unpacked build (release/win-unpacked, from `npm run pack`) for the current user,
-// without an installer: copies it to %LOCALAPPDATA%\Programs\CalcZone and adds a Start Menu
+// without an installer: copies it to %LOCALAPPDATA%\Programs\calczone and adds a Start Menu
 // shortcut. `node scripts/install-local.mjs uninstall` removes both. Neither touches the app's
-// data (%APPDATA%\CalcZone, the session), so a reinstall keeps the sheets. Windows only.
+// data (%APPDATA%\calczone, the session), so a reinstall keeps the sheets. Windows only.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const NAME = 'CalcZone';
+const NAME = 'calczone';
 const source = path.resolve(import.meta.dirname, '..', 'release', 'win-unpacked');
 
 function fail(message) {
@@ -19,7 +19,7 @@ if (process.platform !== 'win32') fail('install-local only supports Windows.');
 const installDir = path.join(process.env.LOCALAPPDATA, 'Programs', NAME);
 const shortcut = path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${NAME}.lnk`);
 
-// A running CalcZone.exe locks its folder: renaming it fails with EPERM or EBUSY.
+// A running calczone.exe locks its folder: renaming it fails with EPERM or EBUSY.
 function moveAside(dir) {
   const old = `${dir}.old`;
   fs.rmSync(old, { recursive: true, force: true });
@@ -50,6 +50,8 @@ function install() {
   const old = moveAside(installDir);
   fs.cpSync(source, installDir, { recursive: true });
   if (old) fs.rmSync(old, { recursive: true, force: true });
+  // Recreated rather than overwritten, so its file name's case follows NAME.
+  fs.rmSync(shortcut, { force: true });
   createShortcut(shortcut, path.join(installDir, `${NAME}.exe`));
   console.log(`Installed ${NAME} in ${installDir}, with a Start Menu shortcut.`);
 }

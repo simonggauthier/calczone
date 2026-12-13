@@ -35,7 +35,7 @@ export function stateVersion(state: InterpreterState): number {
 export function migrate(state: InterpreterState): InterpreterState {
   const version = stateVersion(state);
   if (version > LANGUAGE_VERSION) {
-    throw new RangeError(`Language version ${version} is newer than this CalcZone's (${LANGUAGE_VERSION})`);
+    throw new RangeError(`Language version ${version} is newer than this calczone's (${LANGUAGE_VERSION})`);
   }
   let migrated = state;
   for (let v = version; v < LANGUAGE_VERSION; v++) migrated = MIGRATIONS[v - 1](migrated);

@@ -1,4 +1,4 @@
-# CalcZone dev journal: next features and wishes. Shown read-only in the app's Journal tab, in
+# calczone dev journal: next features and wishes. Shown read-only in the app's Journal tab, in
 # this order. Bundled at build time (vite.config.mts parses it), so rebuild after editing.
 #
 # Each section has `items`; an item has an `id`, a `title`, optional `notes` and optional
@@ -29,10 +29,10 @@
       done: true
       notes: >
         `npm run install-local` packs the app (`npm run pack`) and copies release/win-unpacked to
-        %LOCALAPPDATA%\Programs\CalcZone, with a Start Menu shortcut; running it again updates
-        it (close CalcZone first). `npm run uninstall-local` removes both. Neither touches the
-        installed copy's data (%APPDATA%\CalcZone). Dev runs now keep theirs in
-        %APPDATA%\calczone-dev, since Windows paths ignore case and both used the same folder.
+        %LOCALAPPDATA%\Programs\calczone, with a Start Menu shortcut; running it again updates
+        it (close calczone first). `npm run uninstall-local` removes both. Neither touches the
+        installed copy's data (%APPDATA%\calczone). Dev runs now keep theirs in
+        %APPDATA%\calczone-dev, since both used the same folder.
         Windows only, per user, no admin rights.
     - id: 16
       title: Automated tests

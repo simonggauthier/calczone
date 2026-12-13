@@ -1,6 +1,6 @@
 # Sheet language roadmap
 
-Sheets evaluate entries with CalcZone's own language (`src/renderer/worker/`: `Lexer` →
+Sheets evaluate entries with calczone's own language (`src/renderer/worker/`: `Lexer` →
 `Parser` → `Interpreter`), not JavaScript. Owning the interpreter means all sheet state is
 plain data we control. That is what makes saving sessions, including user-defined functions,
 possible: JS closures can't be serialized in general.
