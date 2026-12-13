@@ -28,12 +28,18 @@ function handleShortcut(e: KeyboardEvent): void {
   }
 }
 
-// Restores the last session, or starts with one sheet. Shortcuts and the save on unload wait for
+// Restores the last session, or starts with one sheet. A saved session that can't be read is set
+// aside first, so the new one doesn't overwrite it. Shortcuts and the save on unload wait for
 // it, so neither can act on (or save) an empty strip.
 async function start(): Promise<void> {
   let session;
   try {
-    session = parseSession(await window.session.load());
+    const json = await window.session.load();
+    session = parseSession(json);
+    if (json !== null && !session) {
+      console.warn('The saved session is corrupt or from a newer CalcZone: setting it aside.');
+      await window.session.setAside();
+    }
   } catch (error) {
     console.error('Loading the session failed:', error);
   }

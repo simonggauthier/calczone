@@ -1,3 +1,4 @@
+import { LANGUAGE_VERSION } from './language';
 import type { EvalRequest, EvalWorkerMessage, InterpreterState, LogLevel, SheetGlobalInfo } from './messages';
 
 // What the worker reports back, for the sheet's console to show.
@@ -38,7 +39,7 @@ export class SheetEvaluator {
   private nextLabel = 1;
   private readonly running = new Map<number, number>(); // entry id → label
   private readonly dropped = new Set<number>(); // running entries cleared before their result
-  private interpreterState: InterpreterState = { results: [] };
+  private interpreterState: InterpreterState = { language: LANGUAGE_VERSION, results: [] };
 
   // `saved`: state from a saved session to start from.
   constructor(handlers: SheetEvaluatorHandlers, saved?: EvaluatorState) {
@@ -80,7 +81,8 @@ export class SheetEvaluator {
     this.worker.terminate();
     this.running.clear();
     this.dropped.clear();
-    this.interpreterState = { results: [], functions: this.interpreterState.functions };
+    // The functions keep the language version they're written in; the new worker migrates them.
+    this.interpreterState = { ...this.interpreterState, results: [] };
     this.handlers.onRunningChange(false);
     this.handlers.onStateChange();
     this.worker = this.createWorker();

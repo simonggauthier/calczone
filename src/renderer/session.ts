@@ -1,3 +1,4 @@
+import { LANGUAGE_VERSION } from './language';
 import type { InterpreterState, LogLevel, SavedResult } from './messages';
 
 // The autosaved session: every open sheet, restored on launch as it was left. Stored by the
@@ -59,7 +60,8 @@ export class SessionAutosave {
   }
 }
 
-// The saved session, or undefined if it's missing or not a valid version 1 session.
+// The saved session, or undefined if it's missing or not a valid version 1 session. A session
+// whose sheets were saved in a newer language version isn't valid.
 export function parseSession(json: string | null): SessionData | undefined {
   if (json === null) return undefined;
   let data: unknown;
@@ -112,9 +114,15 @@ function isConsole(data: unknown): data is ConsoleState {
     isCount(data.nextLabel) &&
     data.nextLabel > 0 &&
     isObject(data.interpreter) &&
+    isLanguageVersion(data.interpreter.language) &&
     isArrayOf(data.interpreter.results, isSavedResult) &&
     (data.interpreter.functions === undefined || isArrayOf(data.interpreter.functions, isString))
   );
+}
+
+// A language version the worker can migrate from: this one or older. Absent means 1.
+function isLanguageVersion(value: unknown): boolean {
+  return value === undefined || (isCount(value) && value >= 1 && value <= LANGUAGE_VERSION);
 }
 
 function isOutputLine(data: unknown): data is OutputLine {

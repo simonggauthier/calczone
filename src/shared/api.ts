@@ -18,4 +18,7 @@ export interface SessionApi {
   save: (json: string) => Promise<void>;
   // Blocks until written; for saving while the page unloads.
   saveNow: (json: string) => void;
+  // Moves the saved session to a backup file, so a session the renderer can't read (corrupt, or
+  // from a newer CalcZone) isn't overwritten.
+  setAside: () => Promise<void>;
 }

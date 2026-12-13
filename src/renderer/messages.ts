@@ -14,6 +14,9 @@ export type EvalRequest =
 
 // What the interpreter keeps between entries, as plain data for saving the session.
 export interface InterpreterState {
+  // The language version it was written in (LANGUAGE_VERSION). Absent in sessions saved before
+  // versioning, which are version 1.
+  language?: number;
   results: SavedResult[];
   // The sheet's functions, as their definitions (`f(x) = x^2`). Absent in sessions saved
   // before functions existed.

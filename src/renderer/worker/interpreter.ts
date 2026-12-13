@@ -1,7 +1,9 @@
+import { LANGUAGE_VERSION } from '../language';
 import type { InterpreterState, SheetGlobalInfo } from '../messages';
 import type { BinaryOperator, Entry, Expression, FunctionDefinition } from './ast';
 import { format, formatError, parseFormatted } from './format';
 import { Lexer } from './lexer';
+import { migrate } from './migrations';
 import { Parser } from './parser';
 import { findSheetGlobal, sheetGlobalInfo, type SheetGlobal } from './sheet-globals';
 import { UserFunction } from './user-function';
@@ -63,6 +65,7 @@ export class Interpreter {
   // The results and functions as plain data, for saving the session.
   snapshot(): InterpreterState {
     return {
+      language: LANGUAGE_VERSION,
       results: [...this.results].map(([label, result]) =>
         result.ok
           ? { label, ok: true, value: result.value === undefined ? null : format(result.value) }
@@ -72,8 +75,9 @@ export class Interpreter {
     };
   }
 
-  // Replaces the results and functions with saved ones.
-  restore(state: InterpreterState): void {
+  // Replaces the results and functions with saved ones, from any language version up to this one.
+  restore(saved: InterpreterState): void {
+    const state = migrate(saved);
     this.functions.clear();
     for (const source of state.functions ?? []) {
       try {

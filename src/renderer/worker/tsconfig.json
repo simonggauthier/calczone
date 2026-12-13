@@ -9,5 +9,5 @@
     "types": [],
     "noEmit": true
   },
-  "include": [".", "../messages.ts"]
+  "include": [".", "../messages.ts", "../language.ts"]
 }

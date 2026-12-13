@@ -25,6 +25,17 @@ function writeSession(json: unknown): void {
   fs.renameSync(`${file}.tmp`, file);
 }
 
+// Renames the session to session-unreadable-<time>.json, next to it, so a fresh session doesn't
+// overwrite one the renderer couldn't read.
+function setAsideSession(): void {
+  const time = new Date().toISOString().replace(/[:.]/g, '-');
+  try {
+    fs.renameSync(sessionPath(), path.join(app.getPath('userData'), `session-unreadable-${time}.json`));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+}
+
 function createWindow(): void {
   const win = new BrowserWindow({
     width: 900,
@@ -56,6 +67,7 @@ app.whenReady().then(() => {
   ipcMain.handle('app:quit', () => app.quit());
   ipcMain.handle('session:load', () => readSession());
   ipcMain.handle('session:save', (_event, json: unknown) => writeSession(json));
+  ipcMain.handle('session:set-aside', () => setAsideSession());
   ipcMain.on('session:save-sync', (event, json: unknown) => {
     try {
       writeSession(json);

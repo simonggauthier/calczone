@@ -22,6 +22,7 @@ const sessionApi: SessionApi = {
   saveNow: (json) => {
     ipcRenderer.sendSync('session:save-sync', json);
   },
+  setAside: () => ipcRenderer.invoke('session:set-aside'),
 };
 
 contextBridge.exposeInMainWorld('session', sessionApi);

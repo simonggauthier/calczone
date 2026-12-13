@@ -3,9 +3,11 @@
 // Interpreter, not as JavaScript. Running in a worker keeps a long evaluation from freezing the
 // UI, and lets Esc stop one by terminating the worker.
 
+import { LANGUAGE_VERSION } from '../language';
 import type { EvalRequest } from '../messages';
 import { format, formatError } from './format';
 import { Interpreter } from './interpreter';
+import { stateVersion } from './migrations';
 import { post } from './post';
 
 // A bug in the interpreter itself shouldn't fail silently.
@@ -39,6 +41,8 @@ addEventListener('message', (e: MessageEvent<EvalRequest>) => {
       break;
     case 'restore':
       interpreter.restore(request.state);
+      // A migrated state is new to the renderer, which saves it.
+      if (stateVersion(request.state) !== LANGUAGE_VERSION) break;
       post({ type: 'globals', globals: interpreter.functionInfo() });
       return; // the renderer already has this state
   }

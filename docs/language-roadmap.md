@@ -74,6 +74,14 @@ strings and `title()` from phase 4, and autosave from phase 5. Next up: variable
   message after every change, and a fresh worker gets a `restore` request. Results are saved
   as the console shows them (built-in function values by name). Variables (phase 2) and user
   functions as source (phase 3) go into `InterpreterState`.
+- **Language versioning (done):** each saved `InterpreterState` records the `language` version it
+  was written in (`LANGUAGE_VERSION`, currently 1; absent in older saves, which are 1). On
+  restore, the worker runs migrations from that version up to the current one. A session from
+  a newer version can't be read: it's set aside as `session-unreadable-<time>.json`, as a corrupt
+  one is, and a fresh sheet opens. Breaking changes in the phases above (`a = 3`, keywords like
+  `if`, a different syntax for multi-line functions) bump the version and add a migration for
+  saved function sources and results. Input history and output lines are kept as text and
+  never migrated.
 - **Later:** File menu Open / Save / Save As for named session files (`dialog` + `fs` in main),
   reusing the same JSON.
 
