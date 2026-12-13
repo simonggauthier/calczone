@@ -15,7 +15,7 @@ type Result = { ok: true; value: Value } | { ok: false; error: string };
 const RESULT_NAME = /^l([1-9]\d*)$/;
 
 // Evaluates a sheet's entries and keeps their results, so later entries can refer to them.
-// Types are strict: operands are checked (`number`, `add`), never converted.
+// Types are strict: operands are checked (`number`, `string`, `add`), never converted.
 export class Interpreter {
   private readonly results = new Map<number, Result>();
 
@@ -101,6 +101,13 @@ export class Interpreter {
     return value;
   }
 
+  // Evaluates an operand, which must be a string.
+  private string(expression: Expression): string {
+    const value = this.defined(expression);
+    if (typeof value === 'number') throw new TypeError(`${describe(expression)} is a number, not a string`);
+    return value;
+  }
+
   private lookUp(name: string): Value {
     const match = RESULT_NAME.exec(name);
     const result = match ? this.results.get(Number(match[1])) : undefined;
@@ -124,6 +131,7 @@ export class Interpreter {
       const expected = builtin.params.length;
       throw new TypeError(`${name}() takes ${expected} argument${expected === 1 ? '' : 's'}, got ${args.length}`);
     }
+    if (builtin.takes === 'string') return builtin.call(args.map((arg) => this.string(arg)));
     return builtin.call(args.map((arg) => this.number(arg)));
   }
 }
@@ -149,6 +157,6 @@ function applyBinary(operator: BinaryOperator, left: number, right: number): num
 function describe(expression: Expression): string {
   if (expression.kind === 'call') return `${expression.name}()`;
   if (expression.kind === 'reference') return expression.name;
-  if (expression.kind === 'string') return format(expression.value);
+  if (expression.kind === 'string' || expression.kind === 'number') return format(expression.value);
   return 'operand';
 }

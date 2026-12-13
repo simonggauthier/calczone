@@ -11,7 +11,7 @@ The language grows in phases.
 it's defined for, and anything else is a `TypeError`. Arithmetic is between numbers only, `+`
 joins two strings, and nothing mixes a number with another type (`"a" + 1`, `-"a"`,
 `sum("2")` all throw). New types (lists) and operators (comparisons) follow the same rule.
-Conversions, when added, are explicit built-ins (e.g. `str(3)`).
+Conversions are explicit built-ins: `s(3)` is `"3"`, `n("3")` is `3`.
 
 ## 1. Arithmetic (done)
 
@@ -19,7 +19,7 @@ Conversions, when added, are explicit built-ins (e.g. `str(3)`).
 - `+ - * / % ^` and parentheses. `^` is right-associative and binds tighter than unary minus
   (`-2^2 = -4`).
 - `l<n>` references to earlier results.
-- Calls to built-ins: `sum`, `avg`, `clear`, `exit`.
+- Calls to built-ins: `sum`, `avg`, `clear`, `exit`, and `s`/`n` (number to string and back, added with strings).
 
 ## 2. Variables
 

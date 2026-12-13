@@ -2,19 +2,27 @@
 //
 // To add one, add an entry to `sheetGlobals`. `params` is shown by autocomplete and checked
 // against the call's argument count unless one starts with `...` (any number of arguments).
-// Arguments arrive evaluated, as numbers. Avoid names matching `l<n>`, which are reserved for
-// entry results. A built-in that needs the UI posts a message that sheet-evaluator.ts handles
-// in the renderer.
+// Arguments arrive evaluated, as numbers, or as strings with `takes: 'string'`; the Interpreter
+// rejects any other type. Avoid names matching `l<n>`, which are reserved for entry results. A
+// built-in that needs the UI posts a message that sheet-evaluator.ts handles in the renderer.
 
 import type { SheetGlobalInfo } from '../messages';
+import { format } from './format';
 import type { Value } from './interpreter';
+import { NUMBER } from './lexer';
 import { post } from './post';
 
-export interface SheetGlobal {
+interface SheetGlobalBase {
   name: string;
   params: string[];
-  call(args: number[]): Value;
 }
+
+export type SheetGlobal =
+  | (SheetGlobalBase & { takes?: 'number'; call(args: number[]): Value })
+  | (SheetGlobalBase & { takes: 'string'; call(args: string[]): Value });
+
+// What `n` reads: a number literal with an optional sign, or what `s` gives for NaN and ±Infinity.
+const NUMBER_TEXT = new RegExp(`^(?:[+-]?(?:${NUMBER.source}|Infinity)|NaN)$`);
 
 const sheetGlobals: SheetGlobal[] = [
   {
@@ -26,6 +34,24 @@ const sheetGlobals: SheetGlobal[] = [
     name: 'avg',
     params: ['...values'],
     call: (values) => values.reduce((total, v) => total + v, 0) / values.length,
+  },
+  // A number as a string, written as the console shows it: `s(1/4)` is "0.25". Types are
+  // strict, so this is how a number goes into text: `"total: " + s(l3)`.
+  {
+    name: 's',
+    params: ['number'],
+    call: ([number]) => format(number),
+  },
+  // A string as a number: `n("2.5")` is 2.5. The whole string must be a number, as `s` writes
+  // them (`n("12abc")` and `n(" 1")` throw), so `n(s(x))` is always `x`.
+  {
+    name: 'n',
+    params: ['string'],
+    takes: 'string',
+    call: ([text]) => {
+      if (!NUMBER_TEXT.test(text)) throw new SyntaxError(`${format(text)} is not a number`);
+      return Number(text);
+    },
   },
   // Clears the sheet's output and its l<n> results, like Ctrl+L; numbering restarts at l1.
   // The renderer does the clearing, so the calling entry's own result is dropped too.

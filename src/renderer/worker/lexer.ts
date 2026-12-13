@@ -5,7 +5,7 @@ export type Token =
   // `text` is the literal as written, quotes and escapes included; `value` is what it stands for.
   | { kind: 'string'; text: string; value: string; column: number };
 
-const NUMBER = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
+export const NUMBER = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
 const IDENTIFIER = /[A-Za-z_]\w*/y;
 const PUNCTUATION = '+-*/%^(),';
 
