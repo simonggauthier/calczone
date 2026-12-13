@@ -13,7 +13,9 @@
     "typecheck:renderer": "tsc -p src/renderer && tsc -p src/renderer/worker",
     "start": "npm run build && electron .",
     "pack": "npm run build && electron-builder --dir",
-    "dist": "npm run build && electron-builder"
+    "dist": "npm run build && electron-builder",
+    "install-local": "npm run pack && node scripts/install-local.mjs",
+    "uninstall-local": "node scripts/install-local.mjs uninstall"
   },
   "license": "UNLICENSED",
   "devDependencies": {

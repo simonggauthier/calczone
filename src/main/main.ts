@@ -2,6 +2,10 @@ import { app, BrowserWindow, ipcMain, Menu } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Dev runs keep their own data (session included), so they can't overwrite an installed copy's:
+// on Windows, the packaged app's CalcZone folder and dev's calczone are the same folder.
+if (!app.isPackaged) app.setPath('userData', path.join(app.getPath('appData'), 'calczone-dev'));
+
 // The autosaved session: the renderer's JSON, stored as-is.
 function sessionPath(): string {
   return path.join(app.getPath('userData'), 'session.json');

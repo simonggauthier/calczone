@@ -24,6 +24,16 @@
         A variable holding a function is callable. An assignment shows its value and takes an
         l<n>. Variables and user functions share one namespace, last one wins. No language
         version bump: `a = 3` used to be a SyntaxError.
+    - id: 29
+      title: Install the app locally with a script, not an installer
+      done: true
+      notes: >
+        `npm run install-local` packs the app (`npm run pack`) and copies release/win-unpacked to
+        %LOCALAPPDATA%\Programs\CalcZone, with a Start Menu shortcut; running it again updates
+        it (close CalcZone first). `npm run uninstall-local` removes both. Neither touches the
+        installed copy's data (%APPDATA%\CalcZone). Dev runs now keep theirs in
+        %APPDATA%\calczone-dev, since Windows paths ignore case and both used the same folder.
+        Windows only, per user, no admin rights.
     - id: 16
       title: Automated tests
       notes: >
