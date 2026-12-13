@@ -5,11 +5,75 @@
 
 body {
   margin: 0;
-  display: grid;
-  place-items: center;
-  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
 }
 
-#info {
-  opacity: 0.7;
+#tab-bar {
+  display: flex;
+  flex: none;
+  overflow-x: auto;
+  border-bottom: 1px solid color-mix(in srgb, CanvasText 20%, transparent);
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  border-right: 1px solid color-mix(in srgb, CanvasText 20%, transparent);
+  background: color-mix(in srgb, CanvasText 6%, Canvas);
+}
+
+.tab.active {
+  background: Canvas;
+}
+
+.tab-title {
+  font: inherit;
+  padding: 6px 4px 6px 16px;
+  border: none;
+  background: none;
+  color: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab.active .tab-title {
+  font-weight: 600;
+}
+
+.tab-close {
+  font: inherit;
+  line-height: 1;
+  margin-right: 6px;
+  padding: 2px 6px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.tab-close:hover {
+  opacity: 1;
+  background: color-mix(in srgb, CanvasText 15%, transparent);
+}
+
+/* The last remaining tab can't be closed. */
+#tab-bar.single .tab-close {
+  visibility: hidden;
+}
+
+#tab-panels {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.tab-panel {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 16px;
 }
