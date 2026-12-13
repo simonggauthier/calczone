@@ -13,6 +13,7 @@ export interface JournalItem {
   title: string;
   notes?: string;
   done?: boolean;
+  tasks?: JournalItem[]; // the item broken down into smaller items, ids unique with all others
 }
 
 // The always-open, read-only tab listing the dev journal. It isn't a sheet: it can't be closed
@@ -77,20 +78,37 @@ function renderItem(item: JournalItem): HTMLLIElement {
   title.className = 'journal-title';
   title.textContent = item.title;
   li.append(marker, id, title);
+  if (item.tasks?.length) {
+    const progress = document.createElement('span');
+    progress.className = 'journal-progress';
+    progress.textContent = `${item.tasks.filter((task) => task.done).length}/${item.tasks.length}`;
+    li.append(progress);
+  }
   if (item.notes) {
     const notes = document.createElement('p');
     notes.className = 'journal-notes';
     notes.textContent = item.notes.trimEnd();
     li.append(notes);
   }
+  if (item.tasks?.length) {
+    const tasks = document.createElement('ul');
+    tasks.className = 'journal-tasks';
+    tasks.append(...item.tasks.map(renderItem));
+    li.append(tasks);
+  }
   return li;
 }
 
-// The journal, or undefined if the YAML doesn't have the journal's shape or reuses an id.
+// The journal, or undefined if the YAML doesn't have the journal's shape or reuses an id
+// (tasks included).
 export function parseJournal(data: unknown): Journal | undefined {
   if (!Array.isArray(data) || !data.every(isSection)) return undefined;
-  const ids = data.flatMap(({ items }) => items.map((item) => item.id));
+  const ids = data.flatMap(({ items }) => items.flatMap(itemIds));
   return new Set(ids).size === ids.length ? data : undefined;
+}
+
+function itemIds(item: JournalItem): number[] {
+  return [item.id, ...(item.tasks ?? []).flatMap(itemIds)];
 }
 
 type Fields = Record<string, unknown>;
@@ -109,6 +127,7 @@ function isItem(data: unknown): data is JournalItem {
     Number.isInteger(data.id) &&
     typeof data.title === 'string' &&
     (data.notes === undefined || typeof data.notes === 'string') &&
-    (data.done === undefined || typeof data.done === 'boolean')
+    (data.done === undefined || typeof data.done === 'boolean') &&
+    (data.tasks === undefined || (Array.isArray(data.tasks) && data.tasks.every(isItem)))
   );
 }

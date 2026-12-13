@@ -16,6 +16,25 @@ describe('parseJournal', () => {
     expect(parseJournal(journal)).toEqual(journal);
   });
 
+  it('reads tasks, nested', () => {
+    const journal = [
+      {
+        section: 'Next',
+        items: [
+          {
+            id: 1,
+            title: 'A',
+            tasks: [
+              { id: 2, title: 'A1', done: true },
+              { id: 3, title: 'A2', notes: 'How', tasks: [{ id: 4, title: 'A2a' }] },
+            ],
+          },
+        ],
+      },
+    ];
+    expect(parseJournal(journal)).toEqual(journal);
+  });
+
   it.each([
     ['not a list', { section: 'Next', items: [] }],
     ['a section without items', [{ section: 'Next' }]],
@@ -24,6 +43,16 @@ describe('parseJournal', () => {
     ['an item without a title', [{ section: 'Next', items: [{ id: 1 }] }]],
     ['notes that are not text', [{ section: 'Next', items: [{ id: 1, title: 'A', notes: ['x'] }] }]],
     ['done that is not a boolean', [{ section: 'Next', items: [{ id: 1, title: 'A', done: 'yes' }] }]],
+    ['tasks that are not a list', [{ section: 'Next', items: [{ id: 1, title: 'A', tasks: { id: 2 } }] }]],
+    ['a task without a title', [{ section: 'Next', items: [{ id: 1, title: 'A', tasks: [{ id: 2 }] }] }]],
+    ['a task reusing its item’s id', [{ section: 'Next', items: [{ id: 1, title: 'A', tasks: [{ id: 1, title: 'B' }] }] }]],
+    [
+      'a task reusing another item’s id',
+      [
+        { section: 'Next', items: [{ id: 1, title: 'A', tasks: [{ id: 2, title: 'A1' }] }] },
+        { section: 'Wishes', items: [{ id: 2, title: 'B' }] },
+      ],
+    ],
     [
       'an id used twice',
       [

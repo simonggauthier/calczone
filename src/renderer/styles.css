@@ -144,6 +144,25 @@ body {
   color: color-mix(in srgb, CanvasText 55%, Canvas);
 }
 
+.journal-progress {
+  margin-left: 0.6em;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, CanvasText 55%, Canvas);
+}
+
+/* An item's tasks, indented under it. A done item already fades them; don't fade done tasks twice. */
+.journal ul.journal-tasks {
+  margin: 2px 0 0 1.5em;
+}
+
+.journal-tasks li:last-child {
+  border-bottom: none;
+}
+
+.journal li.done .journal-tasks li.done {
+  opacity: 1;
+}
+
 .journal-notes {
   margin: 2px 0 0 1.5em;
   white-space: pre-wrap;

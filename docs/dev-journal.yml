@@ -3,8 +3,11 @@
 #
 # Each section has `items`; an item has an `id`, a `title`, optional `notes` and optional
 # `done: true`. Write long notes as folded blocks (`notes: >`): the app wraps them to the window.
-# The `id` is how items are referred to (#12): unique across the journal and never reused. A new
-# item takes the highest id + 1, and an item keeps its id when it moves to another section.
+# An item can be broken down into `tasks`: a list of items (same fields, tasks of their own too),
+# shown indented under it with a done count.
+# The `id` is how items are referred to (#12): unique across the journal, tasks included, and
+# never reused. A new item or task takes the highest id + 1, and an item keeps its id when it
+# moves to another section (or becomes a task, or stops being one).
 
 - section: Next
   items:
@@ -34,6 +37,14 @@
         installed copy's data (%APPDATA%\calczone). Dev runs now keep theirs in
         %APPDATA%\calczone-dev, since both used the same folder.
         Windows only, per user, no admin rights.
+    - id: 30
+      title: Break journal items down into tasks
+      done: true
+      notes: >
+        An item's optional `tasks` is a list of items: id (unique across the journal), title,
+        notes, done, and tasks of their own. The Journal tab shows them indented under the item,
+        with a done count after its title (2/5). An item is marked done on its own, not when its
+        tasks are.
     - id: 16
       title: Automated tests
       notes: >
