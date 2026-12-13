@@ -122,8 +122,9 @@ describe('suggestions', () => {
     console_.enter('sq(x) = x^2');
     await console_.waitForLines(2);
 
-    console_.type('s');
-    expect(console_.suggestions()).toEqual(['*sum(...values)', 'sq(x)']);
+    console_.type('s'); // a built-in itself: first
+    expect(console_.suggestions()).toEqual(['*s(number)', 'sum(...values)', 'sq(x)']);
+    console_.press('ArrowDown');
     console_.press('ArrowDown');
     console_.press('Tab');
     expect(console_.input.value).toBe('sq(');
@@ -137,15 +138,46 @@ describe('suggestions', () => {
     expect(console_.lines()).toHaveLength(2);
   });
 
-  it("don't take Enter: it evaluates, and hides them", async () => {
+  it('take Enter when it completes the word typed', async () => {
+    await InProcessWorker.settle(); // the worker has sent the names
+    console_.type('1 + su');
+    expect(console_.press('Enter').defaultPrevented).toBe(true);
+    expect(console_.input.value).toBe('1 + sum(');
+    expect(console_.lines()).toEqual([]);
+
+    console_.input.value = '';
+    console_.type('a');
+    console_.press('ArrowDown');
+    console_.press('Enter');
+    expect(console_.input.value).toBe('at(');
+    expect(await console_.settledLines()).toEqual([]);
+  });
+
+  it("don't take Enter on the word itself: it evaluates, and hides them", async () => {
     console_.enter('a = 2');
     await console_.waitForLines(2);
     console_.type('3 * a');
-    expect(console_.suggestions()).toEqual(['*avg(...values)', 'at(list, index)']);
+    expect(console_.suggestions()).toEqual(['*a', 'avg(...values)', 'at(list, index)']);
     console_.press('Enter');
     expect(console_.suggestions()).toEqual([]);
     expect(console_.input.value).toBe('');
     expect((await console_.waitForLines(4)).slice(2)).toEqual(['3 * a', 'l2 ← 6']);
+
+    console_.enter('av(x) = x'); // a function: Enter doesn't add "("
+    await console_.waitForLines(6);
+    console_.type('g = av');
+    expect(console_.suggestions()).toEqual(['*av(x)', 'avg(...values)']);
+    console_.press('Enter');
+    expect((await console_.waitForLines(8)).slice(6)).toEqual(['g = av', 'l4 ← <function av(x) = x>']);
+  });
+
+  it("don't show for the word alone", async () => {
+    console_.enter('total = 3');
+    await console_.waitForLines(2);
+    console_.type('total');
+    expect(console_.suggestions()).toEqual([]);
+    expect(console_.press('ArrowUp').defaultPrevented).toBe(true); // the history's
+    expect(console_.input.value).toBe('total = 3');
   });
 
   it('include variables, and not what clear() deleted', async () => {

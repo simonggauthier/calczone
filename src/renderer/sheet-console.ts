@@ -99,11 +99,11 @@ export class SheetConsole {
   }
 
   // What a key in the input does, or undefined to let the textarea handle it.
-  // While suggestions are shown, Up/Down pick one, Tab accepts it and Esc dismisses them.
-  // Enter always evaluates (Shift+Enter inserts a newline), even with suggestions shown: an entry
-  // ending in a name that starts another (`x * a`, with `at`) is still complete. Otherwise Up/Down
-  // walk the history (from the first/last line), Esc stops a running evaluation, Ctrl+L clears the
-  // sheet.
+  // While suggestions are shown, Up/Down pick one, Tab accepts it and Esc dismisses them. Enter
+  // accepts it too if it completes the word typed; if it's the word itself (`x * a`, with a
+  // variable `a` listed before `at`), Enter evaluates. Otherwise Enter evaluates (Shift+Enter
+  // inserts a newline), Up/Down walk the history (from the first/last line), Esc stops a running
+  // evaluation, Ctrl+L clears the sheet.
   private keyAction(e: KeyboardEvent): (() => void) | undefined {
     const plain = !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey;
     const { value, selectionStart, selectionEnd } = this.input;
@@ -112,6 +112,7 @@ export class SheetConsole {
       if (plain && e.key === 'ArrowUp') return () => this.autocomplete.move(-1);
       if (plain && e.key === 'ArrowDown') return () => this.autocomplete.move(1);
       if (plain && e.key === 'Tab') return () => this.autocomplete.accept();
+      if (plain && e.key === 'Enter' && this.autocomplete.completesWord) return () => this.autocomplete.accept();
       if (e.key === 'Escape') return () => this.autocomplete.hide();
     }
     if (e.key === 'Enter' && !e.shiftKey) return () => this.submit();

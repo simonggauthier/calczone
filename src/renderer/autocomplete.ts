@@ -2,7 +2,7 @@ import type { SheetGlobalInfo } from './messages';
 
 // Suggests sheet names (built-ins, and the functions and variables defined in the sheet) for the
 // identifier being typed in a console input, in a list shown above it. The console sends
-// Up/Down/Tab/Esc here while `isOpen`.
+// Up/Down/Tab/Esc, and Enter when `completesWord`, here while `isOpen`.
 export class Autocomplete {
   readonly element = document.createElement('ul');
   private readonly input: HTMLTextAreaElement;
@@ -38,14 +38,23 @@ export class Autocomplete {
     this.completions = completions;
   }
 
-  // Shows the names starting with the word at the caret (but not exactly matching it).
+  // Shows the names starting with the word at the caret. The word itself, if it's a name, comes
+  // first, so Enter on it changes nothing (see completesWord); alone it isn't worth showing.
   update(): void {
     const current = this.wordAtCaret();
-    this.matches = current
-      ? this.completions.filter(({ name }) => name.startsWith(current.word) && name !== current.word)
-      : [];
+    const matches = current ? this.completions.filter(({ name }) => name.startsWith(current.word)) : [];
+    const others = matches.filter(({ name }) => name !== current?.word);
+    const exact = matches.filter(({ name }) => name === current?.word);
+    this.matches = others.length ? [...exact, ...others] : [];
     this.selected = 0;
     this.render();
+  }
+
+  // Whether the selected suggestion completes the word being typed, rather than being it: the
+  // console's Enter accepts it only then, and evaluates otherwise (`x * a`, with a variable `a`
+  // and `at`), as VS Code's "smart" Enter does.
+  get completesWord(): boolean {
+    return this.isOpen && this.matches[this.selected].name !== this.wordAtCaret()?.word;
   }
 
   hide(): void {

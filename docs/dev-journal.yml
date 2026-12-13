@@ -51,7 +51,8 @@
       notes: >
         Enter used to accept a shown suggestion, so an entry ending in a name that prefixes
         another wasn't evaluated: `f(x) = x * a`, with a variable `a`, became `f(x) = x * at(`.
-        Now Enter always evaluates (and hides the suggestions); only Tab accepts one.
+        Now Enter always evaluates (and hides the suggestions); only Tab accepts one. Refined by
+        #61: Enter accepts again when the pick completes the word.
     - id: 16
       title: Automated tests
       notes: >
@@ -101,15 +102,14 @@
           title: Run the tests in CI (GitHub Actions)?
     - id: 61
       title: Enter accepts a suggestion again, as in VS Code
+      done: true
       notes: >
-        Bring back Enter accepting the selected suggestion (#60 made it always evaluate),
-        without bringing back #60's problem: `f(x) = x * a`, with a variable `a`, must still
-        evaluate. Likely VS Code's `acceptSuggestionOnEnter: "smart"`: Enter accepts only when
-        that changes the text, else it evaluates. For that, suggest the exact match too, first
-        (`a` before `at` and `avg`), so accepting it changes nothing and Enter evaluates. Open:
-        an exact match on a function name (`g = sq`) inserts `sq(`, a change, so Enter there
-        would add `(` rather than evaluate: leave it, or rank functions' exact matches the
-        same as variables' and insert the bare name for them?
+        Enter accepts the selected suggestion again (#60 had made it always evaluate), but only
+        when it completes the word typed, like VS Code's `acceptSuggestionOnEnter: "smart"`.
+        The word itself, if it's a name, is suggested first: `f(x) = x * a`, with a variable
+        `a`, lists `a` before `avg` and `at`, so Enter evaluates. Same for a function's exact
+        name (`g = sq`): Enter evaluates rather than adding `(`; Tab still inserts `sq(`. The
+        word alone isn't shown, so typing a full name doesn't take Up/Down from the history.
     - id: 55
       title: Rich input for functions
       notes: >

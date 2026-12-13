@@ -45,6 +45,29 @@ describe('Autocomplete', () => {
     expect(driver.input.getAttribute('aria-expanded')).toBe('false');
   });
 
+  it('lists the word itself first if it is a name, and others start with it', () => {
+    autocomplete.setCompletions([
+      { name: 'avg', params: '...values' },
+      { name: 'a' },
+      { name: 'at', params: 'list, index' },
+    ]);
+    driver.type('3 * a');
+    expect(driver.suggestions()).toEqual(['*a', 'avg(...values)', 'at(list, index)']);
+    expect(autocomplete.completesWord).toBe(false);
+    autocomplete.move(1);
+    expect(autocomplete.completesWord).toBe(true);
+    autocomplete.accept();
+    expect(driver.input.value).toBe('3 * avg(');
+    expect(autocomplete.completesWord).toBe(false); // hidden
+  });
+
+  it('completes the word typed with any other suggestion', () => {
+    driver.type('s');
+    expect(autocomplete.completesWord).toBe(true);
+    autocomplete.move(2);
+    expect(autocomplete.completesWord).toBe(true);
+  });
+
   it('suggests nothing inside a string, after a dot or inside a word', () => {
     driver.type('"s');
     expect(driver.suggestions()).toEqual([]);
