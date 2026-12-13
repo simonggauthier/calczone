@@ -110,3 +110,5 @@ curl -s localhost:9333/json   # pick the target whose url ends in index.html (wo
 - A commit includes everything in the working tree, including the user's own changes.
 - Run `npm test` before every commit, docs-only ones included (the journal is tested). Don't
   commit with failing tests: fix the code, or the test if the behavior changed on purpose.
+  `.githooks/pre-commit` enforces it; a fresh clone enables it with
+  `git config core.hooksPath .githooks`. Never skip it with `--no-verify`.

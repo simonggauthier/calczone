@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks a commit whose tests fail. Enabled per clone: git config core.hooksPath .githooks
+# Skip once with git commit --no-verify.
+npm test --silent
