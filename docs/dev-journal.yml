@@ -47,12 +47,11 @@
         tasks are.
     - id: 60
       title: Enter evaluates instead of accepting a suggestion it shouldn't
+      done: true
       notes: >
-        While suggestions are shown, Enter accepts one, so an entry ending in a name that
-        prefixes another isn't evaluated: `f(x) = x * a`, with a variable `a`, becomes
-        `f(x) = x * at(` since `at` and `avg` are suggested. Open: Enter always evaluates (Tab
-        still accepts); or no suggestions while the word is already a defined name; or Enter
-        accepts only after Up/Down picked one. Update the DOM tests and CLAUDE.md's note on it.
+        Enter used to accept a shown suggestion, so an entry ending in a name that prefixes
+        another wasn't evaluated: `f(x) = x * a`, with a variable `a`, became `f(x) = x * at(`.
+        Now Enter always evaluates (and hides the suggestions); only Tab accepts one.
     - id: 16
       title: Automated tests
       notes: >

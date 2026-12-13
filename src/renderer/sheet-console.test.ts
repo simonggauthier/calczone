@@ -118,7 +118,7 @@ describe('history', () => {
 });
 
 describe('suggestions', () => {
-  it('take Up/Down, Tab and Enter while shown', async () => {
+  it('take Up/Down and Tab while shown', async () => {
     console_.enter('sq(x) = x^2');
     await console_.waitForLines(2);
 
@@ -132,9 +132,20 @@ describe('suggestions', () => {
     console_.type('s');
     console_.press('ArrowUp');
     console_.press('ArrowUp');
-    console_.press('Enter'); // accepts rather than evaluates
+    console_.press('Tab');
     expect(console_.input.value).toBe('sum(');
     expect(console_.lines()).toHaveLength(2);
+  });
+
+  it("don't take Enter: it evaluates, and hides them", async () => {
+    console_.enter('a = 2');
+    await console_.waitForLines(2);
+    console_.type('3 * a');
+    expect(console_.suggestions()).toEqual(['*avg(...values)', 'at(list, index)']);
+    console_.press('Enter');
+    expect(console_.suggestions()).toEqual([]);
+    expect(console_.input.value).toBe('');
+    expect((await console_.waitForLines(4)).slice(2)).toEqual(['3 * a', 'l2 ← 6']);
   });
 
   it('include variables, and not what clear() deleted', async () => {
@@ -142,7 +153,7 @@ describe('suggestions', () => {
     await console_.waitForLines(2);
     console_.type('to');
     expect(console_.suggestions()).toEqual(['*total']);
-    console_.press('Enter');
+    console_.press('Tab');
     expect(console_.input.value).toBe('total');
 
     console_.input.value = '';

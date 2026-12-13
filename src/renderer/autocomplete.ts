@@ -2,7 +2,7 @@ import type { SheetGlobalInfo } from './messages';
 
 // Suggests sheet names (built-ins, and the functions and variables defined in the sheet) for the
 // identifier being typed in a console input, in a list shown above it. The console sends
-// Up/Down/Tab/Enter/Esc here while `isOpen`.
+// Up/Down/Tab/Esc here while `isOpen`.
 export class Autocomplete {
   readonly element = document.createElement('ul');
   private readonly input: HTMLTextAreaElement;
