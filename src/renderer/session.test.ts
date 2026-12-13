@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LANGUAGE_VERSION } from './language';
-import { parseSession, type ConsoleState, type SessionData, type TabData } from './session';
+import { parseSession, SessionAutosave, type ConsoleState, type SessionData, type TabData } from './session';
 
 function consoleState(overrides: Partial<ConsoleState> = {}): ConsoleState {
   return {
@@ -76,5 +76,56 @@ describe('parseSession', () => {
     ['history that is not text', withConsole({ history: [1] })],
   ])('rejects a session with %s', (_, json) => {
     expect(parseSession(json)).toBeUndefined();
+  });
+});
+
+describe('SessionAutosave', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // An autosave of a session whose `opened` counts the snapshots taken (from 4), with
+  // window.session stubbed.
+  function autosave(save: (json: string) => Promise<void> = async () => {}) {
+    vi.useFakeTimers();
+    const api = { save: vi.fn(save), saveNow: vi.fn((_json: string) => {}) };
+    vi.stubGlobal('window', { session: api });
+    let snapshots = 0;
+    return { api, autosave: new SessionAutosave(() => session({ opened: ++snapshots + 3 })) };
+  }
+
+  it('saves 500 ms after the last change, once', () => {
+    const { api, autosave: saver } = autosave();
+    saver.schedule();
+    vi.advanceTimersByTime(400);
+    saver.schedule();
+    vi.advanceTimersByTime(499);
+    expect(api.save).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(api.save).toHaveBeenCalledOnce();
+    expect(JSON.parse(api.save.mock.calls[0][0])).toEqual(session({ opened: 4 }));
+    vi.advanceTimersByTime(1000);
+    expect(api.save).toHaveBeenCalledOnce();
+  });
+
+  it('flush() saves at once, synchronously, in place of a pending save', () => {
+    const { api, autosave: saver } = autosave();
+    saver.schedule();
+    saver.flush();
+    expect(api.saveNow).toHaveBeenCalledOnce();
+    expect(parseSession(api.saveNow.mock.calls[0][0])).toEqual(session({ opened: 4 }));
+    vi.advanceTimersByTime(1000);
+    expect(api.save).not.toHaveBeenCalled();
+  });
+
+  it('logs a failed save', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { autosave: saver } = autosave(async () => {
+      throw new Error('disk full');
+    });
+    saver.schedule();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(error).toHaveBeenCalledWith('Saving the session failed:', new Error('disk full'));
+    error.mockRestore();
   });
 });

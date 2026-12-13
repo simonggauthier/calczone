@@ -30,13 +30,21 @@ renderer's DOM-free parts (`parseSession`, `parseJournal`, which also checks the
 `InputHistory`). Add cases with every language change; run them before every commit (see Git). Built-ins
 that post (`title`, `clear`, `exit`) need `capturePosts()`: Node has no `postMessage`.
 
-The UI has DOM tests (#32; more to come in #33): a file starting `// @vitest-environment happy-dom`
-builds the renderer classes on a simulated DOM (`tabs.test.ts`: types into `.console-input`,
-dispatches `keydown`, reads `.console-line`). `vi.stubGlobal('Worker', InProcessWorker)`
-(`test-worker.ts`) runs the real `eval-worker.ts` in-process, asynchronously like a real worker; wait
-for results with `vi.waitFor`. Stub what the preload provides (`window.app`, `window.session`).
-An entry that never ends hangs the test (no Esc). No layout, CSS, main, preload or CSP: still drive
-the app (below) to check how a UI change looks and works there.
+The UI has DOM tests (#32, #33); add cases with every UI change. A file starting
+`// @vitest-environment happy-dom` builds the renderer classes on a simulated DOM: `tabs.test.ts`
+(TabStrip, sessions restored), `sheet-console.test.ts`, `autocomplete.test.ts`, `renderer.test.ts`
+(the entry, imported afresh per test: launch, autosave, shortcuts). `test-ui.ts` drives them as the
+user does: `sheet()` is the active console's `ConsoleDriver` (`enter`, `type`, `press`, `lines`,
+`waitForLines`, `suggestions`), plus `tabTitles`, `activeTitle`, `clickTab`.
+`vi.stubGlobal('Worker', InProcessWorker)` (`test-worker.ts`) runs the real `eval-worker.ts`
+in-process, asynchronously like a real worker: wait for results with `waitForLines`/`vi.waitFor`, or
+`InProcessWorker.settle()` to check nothing more arrives. An entry that never ends would hang the
+test: `InProcessWorker.hold()` makes entries seem to run until `release()` (Esc, Ctrl+L mid-run).
+Stub what the preload provides (`window.app`, `window.session`). In tests, Enter accepts a shown
+suggestion instead of evaluating, as for the user: an entry ending in a prefix of another name
+(`x * a`, with `at` and `avg`) isn't submitted. Avoid built-in names for variables (`n`, `s`).
+No layout, CSS, main, preload or CSP: still drive the app (below) to check how a UI change looks
+and works there.
 
 ## Layout
 
@@ -57,6 +65,7 @@ src/renderer/                    bundled by Vite (vite.config.mts), one class pe
   messages.ts                    renderer <-> worker message types
   language.ts                    LANGUAGE_VERSION, saved with each sheet's interpreter state
   test-worker.ts                 InProcessWorker: the real worker run in-process, for DOM tests
+  test-ui.ts                     DOM test helpers: ConsoleDriver (sheet()), tab titles, clicks
   worker/                        evaluator worker (own tsconfig, WebWorker lib)
     eval-worker.ts               entry: evaluate, clear, posts the sheet's names for autocomplete
     lexer.ts, parser.ts, ast.ts  Lexer (tokens with columns), Parser (Pratt), syntax tree types

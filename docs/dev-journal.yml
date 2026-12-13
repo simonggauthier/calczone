@@ -74,10 +74,15 @@
             first file.
         - id: 33
           title: UI tests
+          done: true
           notes: >
-            TabStrip, SheetConsole, Autocomplete, and the session saved and restored, as DOM
-            tests (#32). Esc needs a worker that doesn't answer: InProcessWorker evaluates on
-            the test's thread, so an entry that never ends would hang the test.
+            DOM tests (#32): tabs.test.ts (TabStrip: opening, closing, switching, each sheet
+            saved and restored, an older language's state upgraded), sheet-console.test.ts
+            (entries, keys, history, suggestions, Esc, Ctrl+L, clear(), title(), exit()),
+            autocomplete.test.ts, renderer.test.ts (launch with no, a saved or an unreadable
+            session, autosave, window shortcuts), and SessionAutosave in session.test.ts.
+            InProcessWorker.hold() makes entries seem to run until release(), for Esc and Ctrl+L
+            on a running entry; settle() waits until no worker has anything left to answer.
         - id: 59
           title: End-to-end smoke test of the built app
           notes: >

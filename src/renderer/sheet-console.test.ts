@@ -1,0 +1,248 @@
+// @vitest-environment happy-dom
+// A sheet's console: entries, keys, history, suggestions, and stopping or clearing entries, with
+// the real worker running in-process.
+
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { TabStrip } from './tabs';
+import { resetPage, sheet, type ConsoleDriver } from './test-ui';
+import { InProcessWorker } from './test-worker';
+
+let console_: ConsoleDriver;
+let onChange: Mock<() => void>;
+
+beforeEach(() => {
+  vi.stubGlobal('Worker', InProcessWorker);
+  window.app = { quit: vi.fn(async () => {}) };
+  const { bar, panels } = resetPage();
+  onChange = vi.fn();
+  new TabStrip(bar, panels, onChange).open();
+  console_ = sheet();
+});
+
+afterEach(() => InProcessWorker.release());
+
+describe('entries', () => {
+  it('shows an entry, then its result as l<n>', async () => {
+    console_.enter('1 + 1');
+    expect(console_.input.value).toBe('');
+    expect(console_.lines()).toEqual(['1 + 1']);
+    expect(await console_.waitForLines(2)).toEqual(['1 + 1', 'l1 ← 2']);
+
+    console_.enter('l1 * 3');
+    expect(await console_.waitForLines(4)).toEqual(['1 + 1', 'l1 ← 2', 'l1 * 3', 'l2 ← 6']);
+  });
+
+  it('shows an error in error style', async () => {
+    console_.enter('1 +');
+    expect(await console_.waitForLines(2)).toEqual(['1 +', 'l1 ← SyntaxError: Unexpected end of input']);
+    const [entry, result] = console_.root.querySelectorAll('.console-line');
+    expect(entry.classList).toContain('console-entry');
+    expect(result.classList).toContain('console-error');
+    expect(result.querySelector('.console-label')!.textContent).toBe('l1 ← ');
+  });
+
+  it('ignores an empty entry', async () => {
+    console_.enter('  ');
+    expect(await console_.settledLines()).toEqual([]);
+    expect(console_.input.value).toBe('  ');
+  });
+
+  it('inserts a newline on Shift+Enter rather than evaluating', () => {
+    console_.type('1 +');
+    expect(console_.press('Enter', { shiftKey: true }).defaultPrevented).toBe(false);
+    expect(console_.lines()).toEqual([]);
+  });
+
+  it('shows the prompt as running until the result arrives', async () => {
+    const prompt = console_.root.querySelector('.console-prompt')!;
+    expect(prompt.textContent).toBe('›');
+    InProcessWorker.hold();
+    console_.enter('2');
+    expect(console_.running).toBe(true);
+    expect(prompt.textContent).toBe('…');
+    InProcessWorker.release();
+    await console_.waitForLines(2);
+    expect(console_.running).toBe(false);
+    expect(prompt.textContent).toBe('›');
+  });
+
+  it('tells the session about every change', async () => {
+    onChange.mockClear();
+    console_.type('1');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    console_.press('Enter');
+    expect(onChange).toHaveBeenCalledTimes(2);
+    await console_.waitForLines(2);
+    expect(onChange.mock.calls.length).toBeGreaterThan(2); // the result and the new state
+  });
+
+  it('focuses the input when the console is clicked', () => {
+    console_.input.blur();
+    (console_.root.querySelector('.console-output') as HTMLElement).click();
+    expect(document.activeElement).toBe(console_.input);
+  });
+});
+
+describe('history', () => {
+  it('walks back and forth through past entries with Up/Down, keeping the draft', async () => {
+    console_.enter('a = 1');
+    console_.enter('a + 1');
+    console_.enter('a + 1'); // a repeat isn't kept twice
+    await console_.waitForLines(6);
+    console_.type('dra');
+
+    console_.press('ArrowUp');
+    expect(console_.input.value).toBe('a + 1');
+    expect(console_.input.selectionStart).toBe(5);
+    console_.press('ArrowUp');
+    expect(console_.input.value).toBe('a = 1');
+    expect(console_.press('ArrowUp').defaultPrevented).toBe(true);
+    expect(console_.input.value).toBe('a = 1');
+
+    console_.press('ArrowDown');
+    expect(console_.input.value).toBe('a + 1');
+    console_.press('ArrowDown');
+    expect(console_.input.value).toBe('dra');
+  });
+
+  it('leaves Up/Down to the textarea away from the first/last line', async () => {
+    console_.enter('1');
+    await console_.waitForLines(2);
+    console_.type('2 +\n3');
+    expect(console_.press('ArrowUp').defaultPrevented).toBe(false);
+    console_.input.setSelectionRange(0, 0);
+    expect(console_.press('ArrowDown').defaultPrevented).toBe(false);
+    expect(console_.press('ArrowUp').defaultPrevented).toBe(true);
+    expect(console_.input.value).toBe('1');
+  });
+});
+
+describe('suggestions', () => {
+  it('take Up/Down, Tab and Enter while shown', async () => {
+    console_.enter('sq(x) = x^2');
+    await console_.waitForLines(2);
+
+    console_.type('s');
+    expect(console_.suggestions()).toEqual(['*sum(...values)', 'sq(x)']);
+    console_.press('ArrowDown');
+    console_.press('Tab');
+    expect(console_.input.value).toBe('sq(');
+
+    console_.input.value = '';
+    console_.type('s');
+    console_.press('ArrowUp');
+    console_.press('ArrowUp');
+    console_.press('Enter'); // accepts rather than evaluates
+    expect(console_.input.value).toBe('sum(');
+    expect(console_.lines()).toHaveLength(2);
+  });
+
+  it('include variables, and not what clear() deleted', async () => {
+    console_.enter('total = 3');
+    await console_.waitForLines(2);
+    console_.type('to');
+    expect(console_.suggestions()).toEqual(['*total']);
+    console_.press('Enter');
+    expect(console_.input.value).toBe('total');
+
+    console_.input.value = '';
+    console_.enter('clear()');
+    await console_.settledLines();
+    console_.type('to');
+    expect(console_.suggestions()).toEqual([]);
+  });
+
+  it('Esc hides them', () => {
+    console_.type('su');
+    console_.press('Escape');
+    expect(console_.suggestions()).toEqual([]);
+  });
+});
+
+describe('stopping and clearing', () => {
+  it('Esc stops a running entry, keeping functions and variables, labels counting on', async () => {
+    console_.enter('k = 2');
+    await console_.waitForLines(2);
+    console_.enter('f(x) = x * k');
+    await console_.waitForLines(4);
+
+    InProcessWorker.hold();
+    console_.enter('f(1)');
+    console_.type('av'); // a suggestion is shown: the first Esc hides it
+    expect(console_.suggestions()).toEqual(['*avg(...values)']);
+    console_.press('Escape');
+    expect(console_.running).toBe(true);
+    console_.input.value = '';
+    console_.press('Escape');
+    expect(console_.running).toBe(false);
+    InProcessWorker.release();
+
+    expect(await console_.settledLines()).toEqual([
+      'k = 2',
+      'l1 ← 2',
+      'f(x) = x * k',
+      'l2 ← <function f(x) = x * k>',
+      'f(1)',
+      'Evaluation stopped. Results in this sheet were reset.',
+    ]);
+    console_.enter('f(5)');
+    expect((await console_.waitForLines(8)).slice(6)).toEqual(['f(5)', 'l4 ← 10']);
+    console_.enter('l1');
+    expect((await console_.waitForLines(10)).slice(8)).toEqual(['l1', 'l5 ← ReferenceError: l1 is not defined']);
+  });
+
+  it("Esc does nothing when nothing's running", async () => {
+    console_.enter('1');
+    await console_.waitForLines(2);
+    expect(console_.press('Escape').defaultPrevented).toBe(false);
+    expect(await console_.settledLines()).toEqual(['1', 'l1 ← 1']);
+  });
+
+  it('Ctrl+L empties the output and deletes everything, restarting labels at 1', async () => {
+    console_.enter('zz = 1');
+    await console_.waitForLines(2);
+    console_.type('dra');
+    expect(console_.press('l', { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(console_.lines()).toEqual([]);
+    expect(console_.input.value).toBe('dra');
+
+    console_.input.value = '';
+    console_.enter('zz');
+    expect(await console_.waitForLines(2)).toEqual(['zz', 'l1 ← ReferenceError: zz is not defined']);
+  });
+
+  it("Ctrl+L drops the results of entries still running", async () => {
+    InProcessWorker.hold();
+    console_.enter('1');
+    console_.press('l', { ctrlKey: true });
+    InProcessWorker.release();
+    expect(await console_.settledLines()).toEqual([]);
+    expect(console_.running).toBe(false);
+    console_.enter('2');
+    expect(await console_.waitForLines(2)).toEqual(['2', 'l1 ← 2']);
+  });
+
+  it('clear() clears the sheet as Ctrl+L does', async () => {
+    console_.enter('1');
+    console_.enter('clear()');
+    expect(await console_.settledLines()).toEqual([]);
+    console_.enter('l1');
+    expect(await console_.waitForLines(2)).toEqual(['l1', 'l1 ← ReferenceError: l1 is not defined']);
+  });
+});
+
+describe('built-ins that reach the UI', () => {
+  it('title() renames the tab', async () => {
+    console_.enter('title("Budget")');
+    await console_.waitForLines(2);
+    expect(document.querySelector('.tab.active .tab-title')!.textContent).toBe('Budget');
+    console_.enter('title("")');
+    await console_.waitForLines(4);
+    expect(document.querySelector('.tab.active .tab-title')!.textContent).toBe('Sheet 1');
+  });
+
+  it('exit() quits the app', async () => {
+    console_.enter('exit()');
+    await vi.waitFor(() => expect(window.app.quit).toHaveBeenCalled());
+  });
+});
