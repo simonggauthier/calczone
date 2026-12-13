@@ -205,7 +205,7 @@
         - id: 53
           title: Check names looked up at call time when called
           notes: >
-            The body also uses variables, l<n> and other user functions, whose types can change
+            The body also uses variables and other user functions (not l<n>, #58), whose types can change
             after the definition: they're checked again when called, also a TypeError.
         - id: 54
           title: Function types carry their signature
@@ -215,6 +215,32 @@
             Built-ins get signatures from their parameter and return types (`function(): void`
             for clear). A variadic built-in marks its last parameter with `...`: sum is
             `function(...number): number`, and also takes one list of numbers (an overload?).
+    - id: 58
+      title: Function bodies can't use l<n>
+      notes: >
+        A user function's body can't reference a result (`f(x) = x + l3`, or a call `l3(x)`):
+        the definition throws. Results belong to the log and go away with it (#57); a function
+        should only depend on its parameters, variables, functions and built-ins. Open: the
+        error (`SyntaxError: a function can't use l3`?). Saved functions can use l<n> today:
+        bump LANGUAGE_VERSION, and the migration drops those functions, and the results and
+        variables holding one (found from the source's tokens as plain data, not with the
+        current parser).
+    - id: 57
+      title: Ctrl+L / clear() keeps variables and functions
+      notes: >
+        Clearing empties the output and deletes the l<n> results, but keeps what was declared:
+        variables and user functions. Variables hold values, not references, so they're
+        unaffected; functions are safe once they can't use l<n> (#58). Needs no language version
+        bump (saved states read the same). Open: a way to still reset everything (`clear(all)`,
+        another built-in, a menu item?), and whether labels still restart at 1.
+    - id: 56
+      title: Delete entries from a sheet's log
+      notes: >
+        Tidy a sheet without starting over: e.g. a World of Warcraft tab keeps the entries that
+        define its functions and variables, and drops the one-off calculations. Open: how entries
+        are picked (select and Delete, a right-click menu, a built-in), whether deleting one also
+        deletes its l<n> (and what then happens to results that referenced it), and whether
+        deleting a definition's entry deletes the function or variable. Overlaps with #57.
 
 - section: Wishes
   items:

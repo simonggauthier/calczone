@@ -47,7 +47,8 @@ comparisons, `if` and loops.
   function `f`, and `f(x) = ...` a variable `f`. Results holding the old value keep it. Names
   can't be built-ins or `l<n>`.
 - `clear()` deletes variables too, like results and functions: it resets the sheet. Esc keeps
-  them.
+  them. **Later:** clearing deletes only the results and keeps variables and functions, with
+  another way to reset everything (journal #57).
 - Autocomplete suggests variables (by name alone, or as `g(` if one holds a function). They ride
   on the `globals` message.
 - Function bodies look variables up at call time, like everything else outside their
@@ -68,13 +69,16 @@ comparisons, `if` and loops.
   functions, built-ins) are looked up when called. A function is then fully described by its source text,
   which is how sessions save it. `clear()` deletes functions;
   Esc keeps them.
+- **Later:** bodies can't use `l<n>`: defining `f(x) = x + l3` throws. Results belong to the
+  log, which clearing empties; functions outlive it. Saved functions using one are dropped by
+  a migration (a `LANGUAGE_VERSION` bump). See journal #58.
 - Recursion works but can't stop without `if` (phase 4): it ends in a `RangeError`.
 - Only a name can be called (`sum(...)`, `l3(...)`), not any expression (`(l3)(1)`).
 - **Later:** declared types. A user function declares the type of each parameter and the type
   it returns (syntax open, e.g. `f(x: number): number = x^2`). The definition is validated:
   the body's type, worked out from the parameter types, literals and built-ins' return types,
   must match the declared return type, or the definition is a `TypeError`. Names the body
-  looks up at call time (variables, `l<n>`, other user functions) can change type after the
+  looks up at call time (variables, other user functions) can change type after the
   definition, so they're checked again when called. Types are `number`, `string`, `function`
   and `list` (open: whether a list type names its items' type, `list(number)`), then the types
   built-ins define as they're added (a chart, an image...). So
