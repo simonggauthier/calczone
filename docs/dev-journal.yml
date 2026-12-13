@@ -308,6 +308,49 @@
         parameter in the body (h(v) = map(x => x + v, l)) throws a SyntaxError when h is defined,
         rather than silently finding a sheet variable v at call time; pass the value as an
         argument instead. Open: the syntax (x => x^2, (x, y) => x + y, () => ...).
+      tasks:
+        - id: 62
+          title: Decide the syntax
+          notes: >
+            Likely JS-like: x => x^2, (x, y) => x + y, () => 1. The body is the rest of the
+            expression (lowest precedence), so x => x + 1 is one function, and map(x => x + 1, l)
+            ends it at the comma. Must it be on one line, like a definition (its source is how
+            it's shown and saved)? `=>` is a SyntaxError today (`>` isn't even a token), so no
+            saved state can hold one: likely no LANGUAGE_VERSION bump.
+        - id: 63
+          title: Parse anonymous functions
+          notes: >
+            The lexer reads `=>` as one token. The parser reads a name followed by `=>`, or a
+            parenthesized list of names followed by `=>` (lookahead: `(x)` alone is grouping),
+            into a new syntax tree node with its params, body and source (sliced from the entry
+            by column). Allowed wherever an expression is: an argument, an assignment's value
+            (sq = x => x^2), an entry alone, a definition's body. Repeated param names are a
+            SyntaxError, as for definitions.
+        - id: 64
+          title: Evaluate and call them
+          notes: >
+            Evaluating the node gives a function value: a UserFunction without a name (or a
+            class of its own); typeName is still `function`. Called like any function value,
+            with the arity check; errors name it by what holds it (x() takes 1 argument, got 0)
+            or by its source. The body sees only its own params; other names are looked up at
+            call time, in the user functions' order. Covers f(() => f2(5)), map(x => x^2, l) and
+            sq = x => x^2; sq(3).
+        - id: 65
+          title: Reject enclosing functions' parameters in the body
+          notes: >
+            A check of the syntax tree when the entry is evaluated (for a definition, when it's
+            defined, not called): inside an anonymous function's body, a name that is a parameter
+            of an enclosing function (a definition's, or an outer anonymous function's, as in
+            x => y => x + y) and not one of its own throws a SyntaxError naming both. A sheet
+            variable of the same name doesn't change that.
+        - id: 66
+          title: Show, save and restore them
+          notes: >
+            format shows <function x => x^2>; saveValue keeps it as that text, alone or in a
+            list. restoreValue's functionFromText takes text without `(` as a built-in's name:
+            tell an anonymous function by its `=>` and parse it back as an expression. Restoring
+            one that no longer parses fails that result, like a user function today. Update
+            CLAUDE.md and the roadmap.
 
 # Features Claude suggests when asked. Moved to Next or Wishes once the user picks them.
 - section: AI suggestions
