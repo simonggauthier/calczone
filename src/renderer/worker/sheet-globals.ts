@@ -108,18 +108,18 @@ const sheetGlobals: SheetGlobal[] = [
     takes: ['list'],
     call: ([items]: Defined[]) => (items as List).length,
   },
-  // A list's item, counting from 1: `at(list(7, 8, 9), 1)` is 7.
+  // A list's item, counting from 0, like `range`: `at(list(7, 8, 9), 0)` is 7.
   {
     name: 'at',
     params: ['list', 'index'],
     takes: ['list', 'number'],
     call: (args: Defined[]) => {
       const [items, index] = args as [List, number];
-      if (!Number.isInteger(index) || index < 1 || index > items.length) {
+      if (!Number.isInteger(index) || index < 0 || index >= items.length) {
         const count = `${items.length} item${items.length === 1 ? '' : 's'}`;
         throw new RangeError(`at() index ${format(index)} is out of range for a list of ${count}`);
       }
-      return items[index - 1];
+      return items[index];
     },
   },
   // A list of what the function gives for each item: `map(sq, range(1, 4))` is list(1, 4, 9).

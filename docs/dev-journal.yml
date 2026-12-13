@@ -43,7 +43,7 @@
         Phase 4. Lists come from built-ins, no literal: `list(1, "a", list(2))`, shown as that
         call so a shown list can be typed back in. Items are any values, mixed. range(start,
         end?, step?) is back from the JS version (end excluded, at most 100,000 items). len(l);
-        at(l, i) counts from 1, like l1; map(f, l). `+` joins two lists; anything else on a list
+        at(l, i) counts from 0, like range; map(f, l). `+` joins two lists; anything else on a list
         is a TypeError. sum and avg take numbers or one list of numbers. Built-ins now declare a
         type per param (`takes: ['list', 'number']`) and optional params (`end?`). Saved item by
         item in the session. LANGUAGE_VERSION 2: the new names are reserved, so the migration

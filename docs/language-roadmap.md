@@ -99,8 +99,8 @@ taking written in the language (see Open decisions), then comparisons, `if` and 
 - **Lists (done):** a type from built-ins, with no literal: `list(1, "a", list(2))`. Items are
   any values, mixed, lists and functions included. Lists are shown as that call, so a shown list
   can be typed back in. `range(start, end?, step?)` is back from the JS version (`range(3)` is
-  `list(0, 1, 2)`, end excluded; at most 100,000 items). `len(l)`; `at(l, i)` counts from 1,
-  like `l1`. `map(f, l)` calls a function on each item (`map(sq, range(1, 6))`). `+` joins two
+  `list(0, 1, 2)`, end excluded; at most 100,000 items). `len(l)`; `at(l, i)` counts from 0,
+  like `range`. `map(f, l)` calls a function on each item (`map(sq, range(1, 6))`). `+` joins two
   lists; anything else on a list is a `TypeError`. `sum` and `avg` take numbers or one list of
   numbers (`sum(range(1, 11))`). The session saves lists item by item. The new built-ins'
   names are reserved: language version 2, whose migration drops the sheet's functions and
