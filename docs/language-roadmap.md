@@ -14,6 +14,13 @@ joins two strings, and nothing mixes a number with another type (`"a" + 1`, `-"a
 (lists) and operators (comparisons) follow the same rule. Conversions are explicit built-ins:
 `s(3)` is `"3"`, `n("3")` is `3`.
 
+**Every type comes from a literal or a built-in.** The only literals are numbers and strings;
+every other type is the return type of a built-in function (`clear()` gives "no value", a
+chart or an image would come from the built-in that makes it). New types don't add new
+literal syntax. Functions defined in the sheet (`f(x) = ...`) are the one exception so far:
+they come from a definition. They will have to declare their parameter and return types,
+and the definition is validated against them (see phase 3).
+
 ## Where it stands
 
 Values are numbers, strings, functions (built-in or defined in the sheet) and "no value"
@@ -62,6 +69,22 @@ written in the language (see Open decisions), then lists.
   Esc keeps them.
 - Recursion works but can't stop without `if` (phase 4): it ends in a `RangeError`.
 - Only a name can be called (`sum(...)`, `l3(...)`), not any expression (`(l3)(1)`).
+- **Later:** declared types. A user function declares the type of each parameter and the type
+  it returns (syntax open, e.g. `f(x: number): number = x^2`). The definition is validated:
+  the body's type, worked out from the parameter types, literals and built-ins' return types,
+  must match the declared return type, or the definition is a `TypeError`. Names the body
+  looks up at call time (variables, `l<n>`, other user functions) can change type after the
+  definition, so they're checked again when called. Types are `number`, `string` and
+  `function`, then the types built-ins define as they're added (a chart, an image...). So
+  built-ins declare their return types too. A function type carries its signature
+  (`function(number): number`), so calls to a function parameter are checked at definition,
+  and passing a function with a different signature is a `TypeError`; built-ins declare
+  their parameter types as well. Functions with no value (`clear`, `exit`) return `void`
+  (`function(): void`): it's only a return type, never a parameter's, and assigning it is
+  still a `TypeError`. A variadic built-in marks its last parameter with `...`: `sum` is
+  `function(...number): number`. Existing functions have no types: this bumps
+  `LANGUAGE_VERSION`, and the migration deletes all saved user functions, along with the
+  results and variables holding one.
 - **Later:** multi-line bodies, once there are statements to put in them.
 
 ## 4. Strings and lists
@@ -102,6 +125,9 @@ written in the language (see Open decisions), then lists.
 - Notes: sheets should hold notes next to calculations, each one an entry the language accepts
   (no free-text bypass). The language grows to fit them: comments, strings shown as prose,
   embedded values. Syntax and display are undecided; see the journal item.
+- Rich results: result types that render as something other than text (a chart, an image from
+  an HTTP request). New value types under the strict-types rule, or a display tag on results?
+  See the journal item.
 - Exact decimals (`0.1 + 0.2 = 0.3`) vs plain floats.
 - Error positions: columns currently count from the start of the entry, so they're off for
   multi-line entries. Switch to line:column.

@@ -94,4 +94,6 @@ curl -s localhost:9333/json   # pick the target whose url ends in index.html (wo
 
 ## Git
 
-- When asked to commit, commit everything in the working tree, including the user's own changes.
+- Commit when you see fit, without waiting to be asked: when a piece of work is done and
+  verified (a feature, a fix, a journal or docs update), before starting something unrelated.
+- A commit includes everything in the working tree, including the user's own changes.
