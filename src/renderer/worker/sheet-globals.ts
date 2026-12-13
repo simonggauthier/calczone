@@ -4,7 +4,9 @@
 // against the call's argument count: a param ending in `?` is optional, and one starting with
 // `...` takes any number of arguments. Arguments arrive evaluated, as numbers by default, as
 // strings with `takes: 'string'`, or with one type per param (`takes: ['list', 'number']`, the
-// last one repeating for `...`); the Interpreter rejects any other type. A variadic number
+// last one repeating for `...`); the Interpreter rejects any other type. `returns` is the type it
+// returns (`void` for none), which function bodies are checked against. Together they make its
+// signature: `function(...number) -> number` for sum. A variadic number
 // built-in also takes one list of numbers instead (`sum(range(5))`). `context` lets a built-in
 // call a function value as the sheet would (`map`). Avoid names matching `l<n>`, which are
 // reserved for entry results. A built-in that needs the UI posts a message that
@@ -15,10 +17,8 @@ import type { SheetGlobalInfo } from '../messages';
 import { format } from './format';
 import { NUMBER } from './lexer';
 import { post } from './post';
-import { list, type Defined, type List, type SheetFunction, type TypeName, type Value } from './value';
-
-// The type a built-in's argument must have; `any` is any value but none.
-export type ArgType = TypeName | 'any';
+import type { FunctionType, Type, ValueType } from './types';
+import { list, type Defined, type List, type SheetFunction, type Value } from './value';
 
 // What a built-in gets from the Interpreter besides its arguments.
 export interface CallContext {
@@ -32,13 +32,14 @@ export interface CallContext {
 interface SheetGlobalBase {
   name: string;
   params: string[];
+  returns: Type;
 }
 
 export type SheetGlobal =
   | (SheetGlobalBase & { takes?: 'number'; call(args: number[], context: CallContext): Value })
   | (SheetGlobalBase & { takes: 'string'; call(args: string[], context: CallContext): Value })
   // The Interpreter checked each argument's type: `call` can cast them.
-  | (SheetGlobalBase & { takes: ArgType[]; call(args: Defined[], context: CallContext): Value });
+  | (SheetGlobalBase & { takes: ValueType[]; call(args: Defined[], context: CallContext): Value });
 
 // The most items `range` makes, so that `range(1e12)` fails instead of eating the memory.
 const MAX_RANGE = 100_000;
@@ -50,11 +51,13 @@ const sheetGlobals: SheetGlobal[] = [
   {
     name: 'sum',
     params: ['...values'],
+    returns: 'number',
     call: (values) => values.reduce((total, v) => total + v, 0),
   },
   {
     name: 'avg',
     params: ['...values'],
+    returns: 'number',
     call: (values) => values.reduce((total, v) => total + v, 0) / values.length,
   },
   // A number as a string, written as the console shows it: `s(1/4)` is "0.25". Types are
@@ -62,6 +65,7 @@ const sheetGlobals: SheetGlobal[] = [
   {
     name: 's',
     params: ['number'],
+    returns: 'string',
     call: ([number]) => format(number),
   },
   // A string as a number: `n("2.5")` is 2.5. The whole string must be a number, as `s` writes
@@ -69,6 +73,7 @@ const sheetGlobals: SheetGlobal[] = [
   {
     name: 'n',
     params: ['string'],
+    returns: 'number',
     takes: 'string',
     call: ([text]) => {
       if (!NUMBER_TEXT.test(text)) throw new SyntaxError(`${format(text)} is not a number`);
@@ -80,6 +85,7 @@ const sheetGlobals: SheetGlobal[] = [
   {
     name: 'list',
     params: ['...items'],
+    returns: 'list',
     takes: ['any'],
     call: (items: Defined[]) => list([...items]),
   },
@@ -89,6 +95,7 @@ const sheetGlobals: SheetGlobal[] = [
   {
     name: 'range',
     params: ['start', 'end?', 'step?'],
+    returns: 'list',
     call: (args) => {
       const [start, end, step = 1] = args.length === 1 ? [0, args[0]] : args;
       if (![start, end, step].every(Number.isFinite)) throw new RangeError('range() needs finite numbers');
@@ -105,6 +112,7 @@ const sheetGlobals: SheetGlobal[] = [
   {
     name: 'len',
     params: ['list'],
+    returns: 'number',
     takes: ['list'],
     call: ([items]: Defined[]) => (items as List).length,
   },
@@ -112,6 +120,7 @@ const sheetGlobals: SheetGlobal[] = [
   {
     name: 'at',
     params: ['list', 'index'],
+    returns: 'any',
     takes: ['list', 'number'],
     call: (args: Defined[]) => {
       const [items, index] = args as [List, number];
@@ -126,7 +135,8 @@ const sheetGlobals: SheetGlobal[] = [
   {
     name: 'map',
     params: ['function', 'list'],
-    takes: ['function', 'list'],
+    returns: 'list',
+    takes: [{ params: [{ type: 'any' }], returns: 'any' }, 'list'],
     call: (args: Defined[], { descriptions: [name, items], call }: CallContext) => {
       const [fn, values] = args as [SheetFunction, List];
       return list(
@@ -143,6 +153,7 @@ const sheetGlobals: SheetGlobal[] = [
   {
     name: 'title',
     params: ['text'],
+    returns: 'string',
     takes: 'string',
     call: ([text]) => {
       const title = text.replace(/\s+/g, ' ').trim();
@@ -156,6 +167,7 @@ const sheetGlobals: SheetGlobal[] = [
   {
     name: 'clear',
     params: [],
+    returns: 'void',
     call: () => {
       post({ type: 'clear' });
       return undefined;
@@ -165,12 +177,32 @@ const sheetGlobals: SheetGlobal[] = [
   {
     name: 'exit',
     params: [],
+    returns: 'void',
     call: () => {
       post({ type: 'exit' });
       return undefined;
     },
   },
 ];
+
+const signatures = new Map<SheetGlobal, FunctionType>(
+  sheetGlobals.map((global) => {
+    const { params, takes, returns } = global;
+    const types: ValueType[] = takes === undefined ? ['number'] : typeof takes === 'string' ? [takes] : takes;
+    const signature = params.map((param, i) => ({
+      type: types[Math.min(i, types.length - 1)],
+      ...(param.startsWith('...') && { rest: true }),
+      ...(param.endsWith('?') && { optional: true }),
+    }));
+    return [global, { params: signature, returns }];
+  }),
+);
+
+// A built-in's signature, from its params, `takes` and `returns`: `function(number, number?,
+// number?) -> list` for range.
+export function builtinSignature(global: SheetGlobal): FunctionType {
+  return signatures.get(global)!;
+}
 
 export function findSheetGlobal(name: string): SheetGlobal | undefined {
   return sheetGlobals.find((global) => global.name === name);

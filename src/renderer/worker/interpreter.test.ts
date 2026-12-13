@@ -9,6 +9,10 @@ beforeEach(() => {
 // Each case: entries evaluated in a fresh sheet, and what the console shows for the last one.
 type Case = [entries: string | string[], shown: string];
 
+// Definitions many cases use.
+const SQ = 'sq(x: number) -> number = x^2';
+const TWICE = 'twice(f: function(number) -> number, x: number) -> number = f(f(x))';
+
 function cases(table: Case[]): void {
   it.each(table)('%j shows %s', (entries, shown) => {
     expect(run(...[entries].flat())).toBe(shown);
@@ -183,13 +187,14 @@ describe('lists', () => {
     ['sum(list(1), 2)', 'TypeError: list() is a list, not a number'],
     ['map(s, range(3))', 'list("0", "1", "2")'],
     ['map(s, list())', 'list()'],
-    [['sq(x) = x^2', 'map(sq, range(1, 4))'], 'list(1, 4, 9)'],
-    ['map(1, list(1))', 'TypeError: 1 is a number, not a function'],
+    [[SQ, 'map(sq, range(1, 4))'], 'list(1, 4, 9)'],
+    [[SQ, 'map(sq, list("a"))'], 'TypeError: item 1 of list() is a string, not a number'],
+    ['map(1, list(1))', 'TypeError: 1 is a number, not a function(any) -> any'],
     ['map(s, list("a"))', 'TypeError: item 1 of list() is a string, not a number'],
     ['map(sum, list(1, 2))', 'list(1, 2)'],
-    ['map(clear, list(1))', 'TypeError: clear() takes 0 arguments, got 1'],
-    [['two(a, b) = a', 'map(two, list(1))'], 'TypeError: two() takes 2 arguments, got 1'],
-    [['f(x) = clear()', 'map(f, list(1))'], 'TypeError: f() has no value'],
+    ['map(clear, list(1))', 'TypeError: clear is a function() -> void, not a function(any) -> any'],
+    [['two(a: any, b: any) -> any = a', 'map(two, list(1))'], 'TypeError: two is a function(any, any) -> any, not a function(any) -> any'],
+    [['f(x: any) -> void = clear()', 'map(f, list(1))'], 'TypeError: f is a function(any) -> void, not a function(any) -> any'],
   ]);
 
   it('are frozen', () => {
@@ -214,38 +219,128 @@ describe('results', () => {
 
 describe('user functions', () => {
   cases([
-    ['sq(x) = x^2', '<user function sq(x) = x^2>'],
-    ['  sq(x)   =  x^2  ', '<user function sq(x)   =  x^2>'],
-    ['one() = 1', '<user function one() = 1>'],
-    [['sq(x) = x^2', 'sq(3)'], '9'],
-    [['one() = 1', 'one() + one()'], '2'],
-    [['sq(x) = x^2', 'sq(1, 2)'], 'TypeError: sq() takes 1 argument, got 2'],
-    [['sq(x) = x^2', 'sq'], '<user function sq(x) = x^2>'],
-    [['sq(x) = x^2', '-sq'], 'TypeError: sq is a function, not a number'],
-    [['twice(f, x) = f(f(x))', 'sq(x) = x^2', 'twice(sq, 3)'], '81'],
-    [['twice(f, x) = f(f(x))', 'twice(s, 3)'], 'TypeError: f() is a string, not a number'],
-    [['f(x) = x + y', 'f(1)'], 'ReferenceError: y is not defined'],
-    [['f(x) = x + y', 'y = 2', 'f(1)'], '3'],
-    [['f(x) = x + l2', '10', 'f(1)'], '11'],
-    [['f(x) = g(x)', 'g(x) = x * 2', 'f(4)'], '8'],
-    [['f(x) = 1', 'f(x) = 2', 'l1(0) + f(0)'], '3'],
-    [['f(sum) = sum', 'f(2)'], '2'],
-    [['f(x) = x', 'f(f)'], '<user function f(x) = x>'],
-    [['f(x) = f(x)', 'f(1)'], 'RangeError: Maximum call stack size exceeded'],
-    ['sum(x) = x', "SyntaxError: sum is a built-in and can't be redefined"],
-    ['l1(x) = x', 'SyntaxError: l1 is reserved for entry results'],
-    ['f(l1) = 1', 'SyntaxError: l1 is reserved for entry results'],
-    ['f(1) = 2', 'SyntaxError: Expected parameter names in f() at column 1'],
-    ['f(x, x) = x', "SyntaxError: Duplicate parameter 'x' at column 6"],
-    ['f(x) =\n  x', 'SyntaxError: A function definition must be on one line'],
+    [SQ, '<user function sq(x: number) -> number = x^2>'],
+    ['  sq(x:number)->number   =  x^2  ', '<user function sq(x:number)->number   =  x^2>'],
+    ['one() -> number = 1', '<user function one() -> number = 1>'],
+    [[SQ, 'sq(3)'], '9'],
+    [['one() -> number = 1', 'one() + one()'], '2'],
+    [[SQ, 'sq(1, 2)'], 'TypeError: sq() takes 1 argument, got 2'],
+    [[SQ, 'sq'], '<user function sq(x: number) -> number = x^2>'],
+    [[SQ, '-sq'], 'TypeError: sq is a function, not a number'],
+    [[TWICE, SQ, 'twice(sq, 3)'], '81'],
+    [['y = 2', 'f(x: number) -> number = x + y', 'f(1)'], '3'],
+    [['10', 'f(x: number) -> number = x + l1', 'f(1)'], '11'],
+    [['g(x: number) -> number = x * 2', 'f(x: number) -> number = g(x)', 'f(4)'], '8'],
+    [['f(x: number) -> number = 1', 'f(x: number) -> number = 2', 'l1(0) + f(0)'], '3'],
+    [['f(sum: number) -> number = sum', 'f(2)'], '2'],
+    [['f(x: any) -> any = x', 'f(f)'], '<user function f(x: any) -> any = x>'],
+    // The function's own signature is declared, so it can call itself.
+    [['f(x: number) -> number = f(x)', 'f(1)'], 'RangeError: Maximum call stack size exceeded'],
+    ['sum(x: number) -> number = x', "SyntaxError: sum is a built-in and can't be redefined"],
+    ['l1(x: number) -> number = x', 'SyntaxError: l1 is reserved for entry results'],
+    ['f(l1: number) -> number = 1', 'SyntaxError: l1 is reserved for entry results'],
+    ['f(x: number) -> number =\n  x', 'SyntaxError: A function definition must be on one line'],
     // A parameter holding a function can be called, and anything else can't.
-    [['call(g) = g(1)', 'call(s)'], '"1"'],
-    [['call(g) = g(1)', 'call(2)'], 'TypeError: g is not a function'],
+    [['call(g: any) -> any = g(1)', 'call(s)'], '"1"'],
+    [['call(g: any) -> any = g(1)', 'call(2)'], 'TypeError: g is not a function'],
   ]);
 
   it('see only their parameters', () => {
-    expect(run('x = 5', 'f(y) = x + y', 'g(x) = f(1)', 'g(100)')).toBe('6');
+    expect(run('x = 5', 'f(y: number) -> number = x + y', 'g(x: number) -> number = f(1)', 'g(100)')).toBe('6');
   });
+});
+
+describe('type annotations', () => {
+  cases([
+    ['f(g: function(number, string?) -> list, h: function(...number) -> function() -> void) -> any = 1', '<user function f(g: function(number, string?) -> list, h: function(...number) -> function() -> void) -> any = 1>'],
+    ['sq(x) = x^2', 'SyntaxError: sq() needs types, as in sq(x: number) -> number = ...'],
+    ['f(1) = 2', 'SyntaxError: f() needs types, as in f(x: number) -> number = ...'],
+    ['f(x) -> number = x', "SyntaxError: Expected a type for 'x' at column 3"],
+    ['f(x: number, y) -> number = x', "SyntaxError: Expected a type for 'y' at column 14"],
+    ['f(x: number) = x', "SyntaxError: Expected '->' and a return type at column 14"],
+    ['f(1) -> number = 2', "SyntaxError: Unexpected '1' at column 3"],
+    ['f(x: number, x: number) -> number = x', "SyntaxError: Duplicate parameter 'x' at column 14"],
+    ['f(x: nope) -> number = 1', "SyntaxError: Unknown type 'nope' at column 6"],
+    ['f(x: void) -> number = 1', 'SyntaxError: void is only a return type, at column 6'],
+    ['f(g: function(void) -> number) -> number = 1', 'SyntaxError: void is only a return type, at column 15'],
+    ['f(g: function(...number, number) -> number) -> number = 1', 'SyntaxError: Only the last parameter can take any number, at column 26'],
+    ['f(x: number) -> number', 'SyntaxError: Unexpected end of input'],
+    ['f(x: number) -> number = x 1', "SyntaxError: Unexpected '1' at column 28"],
+    ['1 -> 2', "SyntaxError: Unexpected '->' at column 3"],
+    ['1 : 2', "SyntaxError: Unexpected ':' at column 3"],
+  ]);
+});
+
+describe('checking a definition', () => {
+  cases([
+    ['f(x: number) -> string = x', 'TypeError: f() must return a string, not a number'],
+    ['f(x: string) -> number = x * 2', 'TypeError: x is a string, not a number'],
+    ['f(x: string) -> number = -x', 'TypeError: x is a string, not a number'],
+    ['f(x: number, y: string) -> number = x + y', 'TypeError: + needs two numbers, two strings or two lists, got a number and a string'],
+    ['f(g: function() -> number) -> number = g + 1', 'TypeError: + needs two numbers, two strings or two lists, got a function and a number'],
+    ['f(x: string) -> string = x + "!"', '<user function f(x: string) -> string = x + "!">'],
+    [['f(l: list) -> list = l + list(1)', 'f(list(0))'], 'list(0, 1)'],
+    [['f(l: list) -> number = len(l) + sum(l)', 'f(list(1, 2))'], '5'],
+    ['f(l: list) -> number = sum(l, 1)', 'TypeError: l is a list, not a number'],
+    ['f(x: number) -> number = n(x)', 'TypeError: x is a number, not a string'],
+    ['f(x: number) -> number = x(1)', 'TypeError: x is not a function'],
+    ['f(x: number) -> number = s(1, 2)', 'TypeError: s() takes 1 argument, got 2'],
+    ['f(x: number) -> number = x + nope', 'ReferenceError: nope is not defined'],
+    ['f(x: number) -> number = nope(x)', 'ReferenceError: nope is not defined'],
+    [['nope', 'f(x: number) -> number = x + l1'], 'Error: l1 failed: ReferenceError: nope is not defined'],
+    [['clear()', 'f(x: number) -> number = x + l1'], 'TypeError: l1 has no value'],
+    ['f(k: number) -> string = f(k - 1) * 2', 'TypeError: f() is a string, not a number'],
+    // void: no value.
+    [['f() -> void = clear()', 'f()'], 'undefined'],
+    ['f() -> number = clear()', 'TypeError: f() must return a number, not void'],
+    ['f() -> any = clear()', 'TypeError: f() must return any, not void'],
+    ['f() -> void = 1', 'TypeError: f() must return void, not a number'],
+    ['f() -> number = 1 + clear()', 'TypeError: clear() has no value'],
+    // Function types.
+    ['f(g: function(number) -> number) -> number = g("a")', 'TypeError: "a" is a string, not a number'],
+    ['f(g: function(number) -> number) -> string = g(1)', 'TypeError: f() must return a string, not a number'],
+    ['f(g: function(number) -> number) -> number = g()', 'TypeError: g() takes 1 argument, got 0'],
+    ['f(g: function(number, number?) -> number) -> number = g(1) + g(1, 2)', '<user function f(g: function(number, number?) -> number) -> number = g(1) + g(1, 2)>'],
+    ['f(g: function(...number) -> number) -> number = g() + g(1, 2, 3) + g(list(1))', '<user function f(g: function(...number) -> number) -> number = g() + g(1, 2, 3) + g(list(1))>'],
+    ['f() -> function(number) -> string = s', '<user function f() -> function(number) -> string = s>'],
+    ['f() -> function(number) -> number = s', 'TypeError: f() must return a function(number) -> number, not a function(number) -> string'],
+    [[SQ, 'f() -> function(any) -> any = sq'], '<user function f() -> function(any) -> any = sq>'],
+    // any: checked when the function runs.
+    [['f(l: list) -> number = at(l, 0)', 'f(list(2))'], '2'],
+    [['f(l: list) -> number = at(l, 0)', 'f(list("a"))'], 'TypeError: f() must return a number, not a string'],
+    ['f(l: list) -> string = at(l, 0) + 1', 'TypeError: f() must return a string, not a number'],
+    [['f(x: any) -> number = x * 2', 'f(3)'], '6'],
+    [['f(x: any) -> number = x * 2', 'f("a")'], 'TypeError: x is a string, not a number'],
+    [['f(x: any) -> any = x + x', 'f("a")'], '"aa"'],
+    [['f(g: any) -> any = g()', 'f(clear)'], 'TypeError: f() must return any, not void'],
+  ]);
+});
+
+describe('calling a user function', () => {
+  cases([
+    [[SQ, 'sq("a")'], 'TypeError: "a" is a string, not a number'],
+    [[SQ, 'sq(sum)'], 'TypeError: sum is a function, not a number'],
+    [['f(l: list) -> number = len(l)', 'f(1)'], 'TypeError: 1 is a number, not a list'],
+    [[TWICE, 'twice(sum, 1)'], '1'],
+    [[TWICE, 'twice(s, 3)'], 'TypeError: s is a function(number) -> string, not a function(number) -> number'],
+    [[TWICE, 'twice(range, 1)'], 'TypeError: range is a function(number, number?, number?) -> list, not a function(number) -> number'],
+    [[TWICE, 'twice(clear, 1)'], 'TypeError: clear is a function() -> void, not a function(number) -> number'],
+    [[TWICE, 'twice(1, 1)'], 'TypeError: 1 is a number, not a function(number) -> number'],
+    [[SQ, 'f(g: function(any) -> any) -> any = g(2)', 'f(sq)'], '4'],
+    [[SQ, 'f(g: function(any) -> any) -> any = g("a")', 'f(sq)'], 'TypeError: "a" is a string, not a number'],
+  ]);
+});
+
+describe('names that changed since a definition', () => {
+  cases([
+    [['a = 2', 'f(x: number) -> number = x * a', 'a = 3', 'f(1)'], '3'],
+    [['a = 2', 'f(x: number) -> number = x * a', 'a = "b"', 'f(1)'], 'TypeError: f() is no longer valid: a is a string, not a number'],
+    [['g(x: number) -> number = x', 'f(x: number) -> number = g(x)', 'g(x: string) -> string = x', 'f(1)'], 'TypeError: f() is no longer valid: x is a number, not a string'],
+    [['g(x: number) -> number = x', 'f(x: number) -> number = g(x)', 'g = 1', 'f(1)'], 'TypeError: f() is no longer valid: g is not a function'],
+    [['g(x: number) -> number = x', 'f(x: number) -> number = g(x)', 'g(x: any) -> number = 7', 'f(1)'], '7'],
+    // A result holding an older version of a function calls the current one by name.
+    [['f(k: number) -> number = f(k)', 'f(k: string) -> string = k', 'l1(1)'], 'TypeError: f() is no longer valid: k is a number, not a string'],
+  ]);
 });
 
 describe('variables', () => {
@@ -262,21 +357,21 @@ describe('variables', () => {
     ['sum = 1', "SyntaxError: sum is a built-in and can't be redefined"],
     ['l2 = 1', 'SyntaxError: l2 is reserved for entry results'],
     // Variables and functions share one set of names, last one wins.
-    [['f(x) = x', 'f = 3', 'f'], '3'],
-    [['f(x) = x', 'f = 3', 'f(1)'], 'TypeError: f is not a function'],
-    [['a = 3', 'a(x) = x', 'a'], '<user function a(x) = x>'],
-    [['f(x) = x', 'f = 3', 'l1(7)'], '7'],
+    [['f(x: any) -> any = x', 'f = 3', 'f'], '3'],
+    [['f(x: any) -> any = x', 'f = 3', 'f(1)'], 'TypeError: f is not a function'],
+    [['a = 3', 'a(x: any) -> any = x', 'a'], '<user function a(x: any) -> any = x>'],
+    [['f(x: any) -> any = x', 'f = 3', 'l1(7)'], '7'],
   ]);
 
   it("a failed assignment doesn't delete the function of that name", () => {
-    expect(run('f(x) = x', 'f = nope', 'f(1)')).toBe('1');
+    expect(run('f(x: any) -> any = x', 'f = nope', 'f(1)')).toBe('1');
   });
 });
 
 describe('clear()', () => {
   it('deletes results, functions and variables', () => {
     const sheet = new TestSheet();
-    sheet.run('1', 'f(x) = x', 'a = 2');
+    sheet.run('1', 'f(x: any) -> any = x', 'a = 2');
     sheet.interpreter.clear();
     expect(sheet.run('l1')).toBe('ReferenceError: l1 is not defined');
     expect(sheet.run('f(1)')).toBe('ReferenceError: f is not defined');
@@ -287,15 +382,15 @@ describe('clear()', () => {
 describe('completions()', () => {
   it('lists built-ins, then functions, then variables', () => {
     const sheet = new TestSheet();
-    sheet.run('a = 3', 'f(x, y) = x', 'g = sum', 'h = f');
+    sheet.run('a = 3', 'f(x: number, y: function(string) -> list) -> number = x', 'g = sum', 'h = f');
     const completions = sheet.interpreter.completions();
     expect(completions).toContainEqual({ name: 'sum', params: '...values' });
     expect(completions).toContainEqual({ name: 'clear', params: '' });
     expect(completions.slice(-4)).toEqual([
-      { name: 'f', params: 'x, y' },
+      { name: 'f', params: 'x: number, y: function(string) -> list' },
       { name: 'a' },
       { name: 'g', params: '...values' },
-      { name: 'h', params: 'x, y' },
+      { name: 'h', params: 'x: number, y: function(string) -> list' },
     ]);
   });
 });

@@ -119,11 +119,11 @@ describe('history', () => {
 
 describe('suggestions', () => {
   it('take Up/Down and Tab while shown', async () => {
-    console_.enter('sq(x) = x^2');
+    console_.enter('sq(x: number) -> number = x^2');
     await console_.waitForLines(2);
 
     console_.type('s'); // a built-in itself: first
-    expect(console_.suggestions()).toEqual(['*s(number)', 'sum(...values)', 'sq(x)']);
+    expect(console_.suggestions()).toEqual(['*s(number)', 'sum(...values)', 'sq(x: number)']);
     console_.press('ArrowDown');
     console_.press('ArrowDown');
     console_.press('Tab');
@@ -163,12 +163,12 @@ describe('suggestions', () => {
     expect(console_.input.value).toBe('');
     expect((await console_.waitForLines(4)).slice(2)).toEqual(['3 * a', 'l2 ← 6']);
 
-    console_.enter('av(x) = x'); // a function: Enter doesn't add "("
+    console_.enter('av(x: any) -> any = x'); // a function: Enter doesn't add "("
     await console_.waitForLines(6);
     console_.type('g = av');
-    expect(console_.suggestions()).toEqual(['*av(x)', 'avg(...values)']);
+    expect(console_.suggestions()).toEqual(['*av(x: any)', 'avg(...values)']);
     console_.press('Enter');
-    expect((await console_.waitForLines(8)).slice(6)).toEqual(['g = av', 'l4 ← <user function av(x) = x>']);
+    expect((await console_.waitForLines(8)).slice(6)).toEqual(['g = av', 'l4 ← <user function av(x: any) -> any = x>']);
   });
 
   it("don't show for the word alone", async () => {
@@ -206,7 +206,7 @@ describe('stopping and clearing', () => {
   it('Esc stops a running entry, keeping functions and variables, labels counting on', async () => {
     console_.enter('k = 2');
     await console_.waitForLines(2);
-    console_.enter('f(x) = x * k');
+    console_.enter('f(x: number) -> number = x * k');
     await console_.waitForLines(4);
 
     InProcessWorker.hold();
@@ -223,8 +223,8 @@ describe('stopping and clearing', () => {
     expect(await console_.settledLines()).toEqual([
       'k = 2',
       'l1 ← 2',
-      'f(x) = x * k',
-      'l2 ← <user function f(x) = x * k>',
+      'f(x: number) -> number = x * k',
+      'l2 ← <user function f(x: number) -> number = x * k>',
       'f(1)',
       'Evaluation stopped. Results in this sheet were reset.',
     ]);

@@ -40,7 +40,7 @@ describe('snapshot and restore', () => {
     '-0',
     '0 / 0',
     '"a\\"b\\n"',
-    'sq(x) = x^2',
+    'sq(x: number) -> number = x^2',
     'list(1, "x", list(sum, sq), range(2))',
     'nope',
     'clear()',
@@ -58,7 +58,7 @@ describe('snapshot and restore', () => {
     expect(copy.run('l3')).toBe('NaN');
     expect(copy.run('l4')).toBe('"a\\"b\\n"');
     expect(copy.run('l5(3)')).toBe('9');
-    expect(copy.run('l6')).toBe('list(1, "x", list(<built-in function sum>, <user function sq(x) = x^2>), list(0, 1))');
+    expect(copy.run('l6')).toBe('list(1, "x", list(<built-in function sum>, <user function sq(x: number) -> number = x^2>), list(0, 1))');
     expect(copy.run('l7')).toBe('Error: l7 failed: ReferenceError: nope is not defined');
     expect(copy.run('l8')).toBe('undefined');
     expect(copy.run('sq(2) + a(3)')).toBe('13');
@@ -77,7 +77,7 @@ describe('snapshot and restore', () => {
 
   it('replaces the state it had', () => {
     const sheet = new TestSheet();
-    sheet.run('1', 'f(x) = x', 'a = 1');
+    sheet.run('1', 'f(x: any) -> any = x', 'a = 1');
     sheet.interpreter.restore({ language: LANGUAGE_VERSION, results: [] });
     expect(sheet.interpreter.snapshot()).toEqual({ language: LANGUAGE_VERSION, results: [], functions: [], variables: [] });
   });
@@ -91,14 +91,14 @@ describe('snapshot and restore', () => {
     const copy = restored({
       language: LANGUAGE_VERSION,
       results: [],
-      functions: ['sum(x) = x', 'f(x) = x', 'g(x) = )'],
+      functions: ['sum(x: any) -> any = x', 'f(x: any) -> any = x', 'g(x: any) -> any = )', 'h(x) = x'],
       variables: [
         { name: 'avg', value: '1' },
         { name: 'l3', value: '1' },
         { name: 'a', value: '2' },
       ],
     });
-    expect(copy.interpreter.snapshot()).toMatchObject({ functions: ['f(x) = x'], variables: [{ name: 'a', value: '2' }] });
+    expect(copy.interpreter.snapshot()).toMatchObject({ functions: ['f(x: any) -> any = x'], variables: [{ name: 'a', value: '2' }] });
   });
 
   it('a function it no longer knows fails its result, and drops its variable', () => {
@@ -107,13 +107,13 @@ describe('snapshot and restore', () => {
       results: [
         { label: 1, ok: true, value: '<built-in function gone>' },
         { label: 2, ok: true, value: { list: ['1', '<built-in function gone>'] } },
-        { label: 3, ok: true, value: '<user function f(x) = )>' },
+        { label: 3, ok: true, value: '<user function f(x: number) -> number = )>' },
       ],
       variables: [{ name: 'a', value: '<built-in function gone>' }],
     });
     expect(copy.run('l1')).toBe('Error: l1 failed: ReferenceError: gone is not defined');
     expect(copy.run('l2')).toBe('Error: l2 failed: ReferenceError: gone is not defined');
-    expect(copy.run('l3')).toBe("Error: l3 failed: SyntaxError: Unexpected ')' at column 8");
+    expect(copy.run('l3')).toBe("Error: l3 failed: SyntaxError: Unexpected ')' at column 26");
     expect(copy.run('a')).toBe('ReferenceError: a is not defined');
   });
 
@@ -129,7 +129,7 @@ describe('migrations', () => {
   });
 
   it('leaves a current state as it is', () => {
-    const state: InterpreterState = { language: LANGUAGE_VERSION, results: [], functions: ['f(x) = x'] };
+    const state: InterpreterState = { language: LANGUAGE_VERSION, results: [], functions: ['f(x: any) -> any = x'] };
     expect(migrate(state)).toEqual(state);
   });
 
@@ -142,15 +142,13 @@ describe('migrations', () => {
         { name: 'map', value: '"m"' },
         { name: 'a', value: '2' },
       ],
-    });
+    }, 3);
     expect(state).toEqual({
       language: 3, // and 2 → 3 marks the function as a user one
       results: [{ label: 1, ok: true, value: '<user function range(x) = x>' }],
       functions: ['f(x) = x', 'lists(x) = x'],
       variables: [{ name: 'a', value: '2' }],
     });
-    // The result holding a function that can no longer be defined fails when restored.
-    expect(restored(state).run('l1')).toBe("Error: l1 failed: SyntaxError: range is a built-in and can't be redefined");
   });
 
   it('2 → 3 shows whether saved functions are built-ins or user functions', () => {
@@ -167,7 +165,7 @@ describe('migrations', () => {
         { name: 'a', value: '<function avg>' },
         { name: 'b', value: '2' },
       ],
-    });
+    }, 3);
     expect(state).toEqual({
       language: 3,
       results: [
@@ -182,9 +180,40 @@ describe('migrations', () => {
         { name: 'b', value: '2' },
       ],
     });
+  });
+
+  it('3 → 4 deletes user functions, and the results and variables holding one', () => {
+    const state = migrate({
+      language: 3,
+      results: [
+        { label: 1, ok: true, value: '<built-in function sum>' },
+        { label: 2, ok: true, value: '<user function sq(x) = x^2>' },
+        { label: 3, ok: true, value: { list: ['1', { list: ['<user function sq(x) = x^2>'] }] } },
+        { label: 4, ok: true, value: { list: ['"<user function sq(x) = x^2>"'] } },
+        { label: 5, ok: true, value: null },
+        { label: 6, ok: false, error: 'TypeError: sq is a function, not a number' },
+      ],
+      functions: ['sq(x) = x^2'],
+      variables: [
+        { name: 'a', value: '<user function sq(x) = x^2>' },
+        { name: 'b', value: { list: ['<user function sq(x) = x^2>'] } },
+        { name: 'c', value: '<built-in function avg>' },
+      ],
+    });
+    expect(state).toEqual({
+      language: 4,
+      results: [
+        { label: 1, ok: true, value: '<built-in function sum>' },
+        { label: 4, ok: true, value: { list: ['"<user function sq(x) = x^2>"'] } },
+        { label: 5, ok: true, value: null },
+        { label: 6, ok: false, error: 'TypeError: sq is a function, not a number' },
+      ],
+      functions: [],
+      variables: [{ name: 'c', value: '<built-in function avg>' }],
+    });
     const copy = restored(state);
     expect(copy.run('l1(1, 2)')).toBe('3');
-    expect(copy.run('l2')).toBe('list(1, "<function sum>", list(<user function sq(x) = x^2>))');
-    expect(copy.run('a')).toBe('<built-in function avg>');
+    expect(copy.run('l2')).toBe('ReferenceError: l2 is not defined');
+    expect(copy.run('c')).toBe('<built-in function avg>');
   });
 });

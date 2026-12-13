@@ -1,16 +1,29 @@
 import { LANGUAGE_VERSION } from '../language';
 import type { InterpreterState, SavedValue, SheetGlobalInfo } from '../messages';
 import type { Assignment, BinaryOperator, Entry, Expression, FunctionDefinition } from './ast';
-import { format, formatError, parseFormatted, saveValue } from './format';
+import { TypeChecker } from './checker';
+import { describe, formatError, parseFormatted, saveValue } from './format';
 import { Lexer } from './lexer';
 import { migrate } from './migrations';
 import { Parser } from './parser';
-import { findSheetGlobal, sheetGlobalInfo, type ArgType, type CallContext, type SheetGlobal } from './sheet-globals';
+import { findSheetGlobal, sheetGlobalInfo, type CallContext, type SheetGlobal } from './sheet-globals';
+import {
+  checkArity,
+  expect,
+  matches,
+  paramAt,
+  signatureOf,
+  takesList,
+  typeOf,
+  typeText,
+  withArticle,
+  type Type,
+} from './types';
 import { UserFunction } from './user-function';
 import { isFunction, isList, list, typeName, type Defined, type SheetFunction, type Value } from './value';
 
 // How a function value is shown and saved: `<built-in function title>`, or
-// `<user function f(x) = x^2>`.
+// `<user function sq(x: number) -> number = x^2>`.
 const FUNCTION_TEXT = /^<(built-in|user) function (.*)>$/s;
 
 // An entry's outcome, kept as `l<label>`. The error is kept formatted, as it's shown.
@@ -26,15 +39,22 @@ const NO_PARAMS: Scope = new Map();
 // Evaluates a sheet's entries and keeps their results, so later entries can refer to them, and
 // the functions and variables they define. Functions and variables share one set of names: a
 // definition replaces a variable of the same name, and an assignment a function. Types are
-// strict: operands are checked (`number`, `string`, `add`), never converted.
+// strict: operands are checked (`number`, `string`, `add`), never converted. A user function's
+// body is checked against its declared types when it's defined, and again when it's called,
+// since the names it uses may have changed type since.
 export class Interpreter {
   private readonly results = new Map<number, Result>();
   private readonly functions = new Map<string, UserFunction>();
   private readonly variables = new Map<string, Defined>();
+  // Counts entries. Names change type only between entries, so a function's body checked during
+  // this one (the generation it's mapped to) needs no checking again until the next.
+  private generation = 0;
+  private readonly checked = new WeakMap<UserFunction, number>();
 
   // Evaluates an entry and stores its value, or what it threw, as `l<label>`. A definition's
   // value is the function it defines, an assignment's the value it assigns.
   evaluate(code: string, label: number): Value {
+    this.generation++;
     try {
       const value = this.evaluateEntry(parse(code), code.trim());
       this.results.set(label, { ok: true, value });
@@ -55,9 +75,9 @@ export class Interpreter {
   // Built-ins, then the sheet's functions, then its variables, for autocomplete. A variable
   // holding a function is suggested as one.
   completions(): SheetGlobalInfo[] {
-    const defined = [...this.functions.values()].map(({ name, params }) => ({ name, params: params.join(', ') }));
+    const defined = [...this.functions.values()].map((fn) => ({ name: fn.name, params: paramsText(fn) }));
     const variables = [...this.variables].map(([name, value]) =>
-      isFunction(value) ? { name, params: value.params.join(', ') } : { name },
+      isFunction(value) ? { name, params: paramsText(value) } : { name },
     );
     return [...sheetGlobalInfo(), ...defined, ...variables];
   }
@@ -117,12 +137,40 @@ export class Interpreter {
     }
   }
 
-  // Defines (or redefines) a function. Results already holding the old one keep it.
+  // Defines (or redefines) a function, once its body checks against its declared types. Results
+  // already holding the old one keep it.
   private define(definition: FunctionDefinition, source: string): UserFunction {
     const fn = userFunction(definition, source);
+    // The body may call the function itself, which isn't defined yet.
+    this.typeCheck(fn, (name) => (name === fn.name ? fn.signature : this.globalType(name)));
     this.variables.delete(fn.name);
     this.functions.set(fn.name, fn);
     return fn;
+  }
+
+  // Throws unless `fn`'s body gives its return type, with each name it uses having the type
+  // `lookUp` gives.
+  private typeCheck(fn: UserFunction, lookUp: (name: string) => Type): void {
+    new TypeChecker(new Map(fn.params.map(({ name, type }) => [name, type])), lookUp).checkFunction(fn);
+    this.checked.set(fn, this.generation);
+  }
+
+  // Checks `fn`'s body again, against the names' current types, before calling it: they may
+  // have changed since it was defined. Once per entry.
+  private recheck(fn: UserFunction): void {
+    if (this.checked.get(fn) === this.generation) return;
+    try {
+      this.typeCheck(fn, (name) => this.globalType(name));
+    } catch (error) {
+      if (!(error instanceof Error)) throw error;
+      const ErrorType = error.constructor as ErrorConstructor;
+      throw new ErrorType(`${fn.name}() is no longer valid: ${error.message}`);
+    }
+  }
+
+  // The type of what a name outside any function holds.
+  private globalType(name: string): Type {
+    return typeOf(this.lookUpGlobal(name));
   }
 
   // Sets a variable, which must get a value. If evaluating it fails, the variable keeps its old
@@ -180,7 +228,11 @@ export class Interpreter {
   // A parameter, an entry result, a variable or a sheet function, or a built-in, in that order.
   // Functions see only their own parameters (no closures), and look the rest up when called.
   private lookUp(name: string, scope: Scope): Value {
-    if (scope.has(name)) return scope.get(name);
+    return scope.has(name) ? scope.get(name) : this.lookUpGlobal(name);
+  }
+
+  // An entry result, a variable or a sheet function, or a built-in, in that order.
+  private lookUpGlobal(name: string): Value {
     const match = RESULT_NAME.exec(name);
     const result = match ? this.results.get(Number(match[1])) : undefined;
     if (result) {
@@ -198,40 +250,40 @@ export class Interpreter {
     const { name, args } = expression;
     const fn = this.lookUp(name, scope);
     if (!isFunction(fn)) throw new TypeError(`${name} is not a function`);
-    checkArgumentCount(fn, name, args.length);
+    checkArity(signatureOf(fn), name, args.length);
     const values = args.map((arg) => this.defined(arg, scope));
     return this.apply(fn, values, args.map(describe));
   }
 
   // Runs a function on the right number of arguments, which `descriptions` name in errors.
-  // A built-in's arguments are type-checked first.
+  // The arguments are type-checked first, and what a user function returns after.
   private apply(fn: SheetFunction, args: Defined[], descriptions: string[]): Value {
+    const signature = signatureOf(fn);
     if (fn instanceof UserFunction) {
-      return this.evaluateExpression(fn.body, new Map(fn.params.map((param, i) => [param, args[i]])));
+      this.recheck(fn);
+      args.forEach((arg, i) => expect(paramAt(signature, i)!, arg, descriptions[i]));
+      const value = this.evaluateExpression(fn.body, new Map(fn.params.map(({ name }, i) => [name, args[i]])));
+      const returns = signature.returns;
+      if (returns === 'void' ? value !== undefined : value === undefined || !matches(value, returns)) {
+        throw new TypeError(`${fn.name}() must return ${withArticle(returns)}, not ${withArticle(typeOf(value))}`);
+      }
+      return value;
     }
     const context: CallContext = {
       descriptions,
       call: (callee, name, calleeArgs, calleeDescriptions) => {
-        checkArgumentCount(callee, name, calleeArgs.length);
+        checkArity(signatureOf(callee), name, calleeArgs.length);
         return this.apply(callee, calleeArgs, calleeDescriptions);
       },
     };
-    if (fn.takes === undefined || fn.takes === 'number') {
-      // A variadic number built-in also takes one list of numbers: `sum(range(5))`.
-      const [first] = args;
-      if (args.length === 1 && isList(first) && isVariadic(fn)) {
-        const items = first.map((item, i) => expect('number', item, `item ${i + 1} of ${descriptions[0]}`));
-        return fn.call(items as number[], context);
-      }
-      return fn.call(args.map((arg, i) => expect('number', arg, descriptions[i])) as number[], context);
+    // The Interpreter checked the types `takes` declares: `call` can take them as they are.
+    const call = fn.call as (args: Defined[], context: CallContext) => Value;
+    // sum and avg also take one list of numbers: `sum(range(5))`.
+    const [first] = args;
+    if (args.length === 1 && isList(first) && takesList(signature)) {
+      return call(first.map((item, i) => expect('number', item, `item ${i + 1} of ${descriptions[0]}`)), context);
     }
-    if (fn.takes === 'string') {
-      return fn.call(args.map((arg, i) => expect('string', arg, descriptions[i])) as string[], context);
-    }
-    // One type per param (`takes` being an array doesn't narrow `fn`).
-    const typed = fn as Extract<SheetGlobal, { takes: ArgType[] }>;
-    const takes = typed.takes;
-    return typed.call(args.map((arg, i) => expect(takes[Math.min(i, takes.length - 1)], arg, descriptions[i])), context);
+    return call(args.map((arg, i) => expect(paramAt(signature, i)!, arg, descriptions[i])), context);
   }
 }
 
@@ -242,13 +294,13 @@ function parse(code: string): Entry {
 // The function a definition entry defines. `source` is the entry, trimmed: it must be one line,
 // so that it shows as one.
 function userFunction(definition: FunctionDefinition, source: string): UserFunction {
-  const { name, params, body } = definition;
+  const { name, params, returns, body } = definition;
   if (/[\r\n]/.test(source)) throw new SyntaxError('A function definition must be on one line');
   checkName(name);
   // Parameters can shadow built-ins, but not results.
-  const reserved = params.find((n) => RESULT_NAME.test(n));
-  if (reserved) throw new SyntaxError(`${reserved} is reserved for entry results`);
-  return new UserFunction(name, params, body, source);
+  const reserved = params.find((param) => RESULT_NAME.test(param.name));
+  if (reserved) throw new SyntaxError(`${reserved.name} is reserved for entry results`);
+  return new UserFunction(name, params, returns, body, source);
 }
 
 // Throws if `name` can't be given to a function or variable: it's a result's, or a built-in's.
@@ -312,31 +364,8 @@ function findBuiltin(name: string): SheetGlobal {
   return builtin;
 }
 
-// `value`, if it has the type. `description` names it in the error.
-function expect(type: ArgType, value: Defined, description: string): Defined {
-  if (type === 'any' || typeName(value) === type) return value;
-  throw new TypeError(`${description} is a ${typeName(value)}, not a ${type}`);
-}
-
-function isVariadic(fn: SheetFunction): boolean {
-  return fn.params.some((param) => param.startsWith('...'));
-}
-
-// Throws unless `fn` can be called with `count` arguments. A built-in's params ending in `?` are
-// optional, and one starting with `...` takes any number.
-function checkArgumentCount(fn: SheetFunction, name: string, count: number): void {
-  if (isVariadic(fn)) return;
-  const max = fn.params.length;
-  const min = fn.params.filter((param) => !param.endsWith('?')).length;
-  if (count >= min && count <= max) return;
-  const expected = min === max ? String(max) : `${min} to ${max}`;
-  throw new TypeError(`${name}() takes ${expected} argument${max === 1 ? '' : 's'}, got ${count}`);
-}
-
-// How an operand is named in error messages.
-function describe(expression: Expression): string {
-  if (expression.kind === 'call') return `${expression.name}()`;
-  if (expression.kind === 'reference') return expression.name;
-  if (expression.kind === 'string' || expression.kind === 'number') return format(expression.value);
-  return 'operand';
+// How autocomplete shows a function's params: a user function's with their types, `x: number`.
+function paramsText(fn: SheetFunction): string {
+  if (fn instanceof UserFunction) return fn.params.map(({ name, type }) => name + ': ' + typeText(type)).join(', ');
+  return fn.params.join(', ');
 }

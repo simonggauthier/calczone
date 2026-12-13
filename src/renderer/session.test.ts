@@ -21,7 +21,7 @@ function consoleState(overrides: Partial<ConsoleState> = {}): ConsoleState {
         { label: 3, ok: true, value: null },
         { label: 4, ok: false, error: 'TypeError: no' },
       ],
-      functions: ['f(x) = x'],
+      functions: ['f(x: any) -> any = x'],
       variables: [{ name: 'a', value: '"x"' }],
     },
     ...overrides,

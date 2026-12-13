@@ -2,13 +2,14 @@
 // strings back.
 
 import type { SavedValue } from '../messages';
+import type { Expression } from './ast';
 import { UserFunction } from './user-function';
 import { isList, type Defined, type Value } from './value';
 
 // Strings are shown quoted and escaped as JSON, which is also valid sheet syntax. A function
 // value is shown with its kind: `<built-in function title>`, or a user function with its
-// definition, `<user function f(x) = x^2>`. A list is shown as the call that makes it:
-// `list(1, "a", list(2))`.
+// definition, `<user function sq(x: number) -> number = x^2>`. A list is shown as the call that
+// makes it: `list(1, "a", list(2))`.
 export function format(value: Value): string {
   if (value === undefined) return 'undefined';
   if (isList(value)) return `list(${value.map(format).join(', ')})`;
@@ -30,4 +31,12 @@ export function parseFormatted(text: string): number | string {
 
 export function formatError(error: unknown): string {
   return error instanceof Error ? `${error.name}: ${error.message}` : `Uncaught ${String(error)}`;
+}
+
+// How an operand is named in error messages.
+export function describe(expression: Expression): string {
+  if (expression.kind === 'call') return `${expression.name}()`;
+  if (expression.kind === 'reference') return expression.name;
+  if (expression.kind === 'string' || expression.kind === 'number') return format(expression.value);
+  return 'operand';
 }

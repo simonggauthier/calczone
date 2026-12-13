@@ -26,7 +26,21 @@ const MIGRATIONS: Migration[] = [
     results: state.results.map((result) => (result.ok && result.value !== null ? { ...result, value: withFunctionKinds(result.value) } : result)),
     variables: state.variables?.map((variable) => ({ ...variable, value: withFunctionKinds(variable.value) })),
   }),
+  // 3 → 4: user functions declare their types (`sq(x: number) -> number = x^2`), which saved
+  // ones don't, so they're deleted, with the results and variables holding one.
+  (state) => ({
+    ...state,
+    results: state.results.filter((result) => !result.ok || result.value === null || !holdsUserFunction(result.value)),
+    functions: [],
+    variables: state.variables?.filter(({ value }) => !holdsUserFunction(value)),
+  }),
 ];
+
+// Whether a version 3 saved value is a user function, or a list holding one.
+function holdsUserFunction(value: SavedValue): boolean {
+  if (typeof value === 'object') return value.list.some(holdsUserFunction);
+  return value.startsWith('<user function ');
+}
 
 // A version 2 saved value, with its functions' kinds shown, in lists too.
 function withFunctionKinds(value: SavedValue): SavedValue {
@@ -46,13 +60,13 @@ export function stateVersion(state: InterpreterState): number {
   return state.language ?? 1;
 }
 
-// `state` in the current language version.
-export function migrate(state: InterpreterState): InterpreterState {
+// `state` in the current language version, or an older one `to` (for testing a migration).
+export function migrate(state: InterpreterState, to = LANGUAGE_VERSION): InterpreterState {
   const version = stateVersion(state);
   if (version > LANGUAGE_VERSION) {
     throw new RangeError(`Language version ${version} is newer than this calczone's (${LANGUAGE_VERSION})`);
   }
   let migrated = state;
-  for (let v = version; v < LANGUAGE_VERSION; v++) migrated = MIGRATIONS[v - 1](migrated);
-  return { ...migrated, language: LANGUAGE_VERSION };
+  for (let v = version; v < to; v++) migrated = MIGRATIONS[v - 1](migrated);
+  return { ...migrated, language: Math.max(version, to) };
 }

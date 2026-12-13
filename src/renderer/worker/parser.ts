@@ -1,5 +1,9 @@
-import type { Assignment, BinaryOperator, Entry, Expression, FunctionDefinition } from './ast';
+import type { Assignment, BinaryOperator, Entry, Expression, FunctionDefinition, Param } from './ast';
 import type { Token } from './lexer';
+import type { ParamType, Type, ValueType } from './types';
+
+// Types named by a single word; `function(...) -> ...` is the other kind.
+const SIMPLE_TYPES = ['number', 'string', 'list', 'any', 'void'] as const;
 
 // Binding power of each binary operator; `^` is right-associative. Unary `+`/`-` sit between
 // `* / %` and `^`, so `-2^2` is -(2^2).
@@ -26,20 +30,42 @@ export class Parser {
     this.tokens = tokens;
   }
 
-  // The whole entry: a single expression, a function definition `f(x, y) = expression`, or an
-  // assignment `a = expression`.
+  // The whole entry: a single expression, a function definition
+  // `f(x: number, y: number) -> number = expression`, or an assignment `a = expression`.
   parse(): Entry {
+    if (this.atDefinition()) {
+      const definition = this.parseDefinition();
+      if (this.peek().kind !== 'eof') throw this.unexpected(this.peek());
+      return definition;
+    }
     const expression = this.parseExpression(0);
     const entry = this.at('=') ? this.parseEquals(expression) : expression;
     if (this.peek().kind !== 'eof') throw this.unexpected(this.peek());
     return entry;
   }
 
-  // At the `=` after what was parsed as an expression: a name to assign, or a call that's the
-  // head of a definition.
-  private parseEquals(head: Expression): FunctionDefinition | Assignment {
+  // Whether the entry starts like a definition: a name, then parenthesized params with a type
+  // (`f(x: `) or followed by a return type (`f() ->`).
+  private atDefinition(): boolean {
+    const [name, open] = this.tokens;
+    if (name.kind !== 'identifier' || !this.isPunctuation(open, '(')) return false;
+    let depth = 0;
+    for (let i = 1; i < this.tokens.length; i++) {
+      const token = this.tokens[i];
+      if (this.isPunctuation(token, '(')) depth++;
+      else if (depth === 1 && this.isPunctuation(token, ':')) return true;
+      else if (this.isPunctuation(token, ')') && --depth === 0) return this.isPunctuation(this.tokens[i + 1], '->');
+    }
+    return false;
+  }
+
+  // At the `=` after what was parsed as an expression: a name to assign. A call there is a
+  // definition without its types.
+  private parseEquals(head: Expression): Assignment {
     if (head.kind === 'reference') return this.parseAssignment(head.name);
-    if (head.kind === 'call') return this.parseDefinition(head);
+    if (head.kind === 'call') {
+      throw new SyntaxError(`${head.name}() needs types, as in ${head.name}(x: number) -> number = ...`);
+    }
     throw this.unexpected(this.peek());
   }
 
@@ -49,18 +75,59 @@ export class Parser {
     return { kind: 'assignment', name, value: this.parseExpression(0) };
   }
 
-  // At the `=` after `f(x, y)`, which was parsed as a call: its arguments must be names.
-  private parseDefinition(head: Extract<Expression, { kind: 'call' }>): FunctionDefinition {
-    const params: string[] = [];
-    for (const arg of head.args) {
-      if (arg.kind !== 'reference') {
-        throw new SyntaxError(`Expected parameter names in ${head.name}() at column ${head.column}`);
+  // `f(x: number, y: string) -> number = expression`, from the name.
+  private parseDefinition(): FunctionDefinition {
+    const name = this.next().text;
+    this.expect('(');
+    const params: Param[] = [];
+    while (!this.at(')')) {
+      if (params.length > 0) this.expect(',');
+      const token = this.next();
+      if (token.kind !== 'identifier') throw this.unexpected(token);
+      if (params.some((param) => param.name === token.text)) {
+        throw new SyntaxError(`Duplicate parameter '${token.text}' at column ${token.column}`);
       }
-      if (params.includes(arg.name)) throw new SyntaxError(`Duplicate parameter '${arg.name}' at column ${arg.column}`);
-      params.push(arg.name);
+      if (!this.at(':')) throw new SyntaxError(`Expected a type for '${token.text}' at column ${token.column}`);
+      this.position++;
+      params.push({ name: token.text, type: this.parseValueType() });
     }
     this.position++;
-    return { kind: 'definition', name: head.name, params, body: this.parseExpression(0) };
+    if (!this.at('->')) throw new SyntaxError(`Expected '->' and a return type at column ${this.peek().column}`);
+    this.position++;
+    const returns = this.parseType();
+    this.expect('=');
+    return { kind: 'definition', name, params, returns, body: this.parseExpression(0) };
+  }
+
+  // A parameter's type: any type but `void`.
+  private parseValueType(): ValueType {
+    const token = this.peek();
+    const type = this.parseType();
+    if (type === 'void') throw new SyntaxError(`void is only a return type, at column ${token.column}`);
+    return type;
+  }
+
+  // `number`, `string`, `list`, `any`, `void`, or `function(number, ...string) -> number`.
+  private parseType(): Type {
+    const token = this.next();
+    if (token.kind !== 'identifier') throw this.unexpected(token);
+    if ((SIMPLE_TYPES as readonly string[]).includes(token.text)) return token.text as (typeof SIMPLE_TYPES)[number];
+    if (token.text !== 'function') throw new SyntaxError(`Unknown type '${token.text}' at column ${token.column}`);
+    this.expect('(');
+    const params: ParamType[] = [];
+    while (!this.at(')')) {
+      if (params.length > 0) this.expect(',');
+      if (params.at(-1)?.rest) throw new SyntaxError(`Only the last parameter can take any number, at column ${this.peek().column}`);
+      const rest = this.at('...');
+      if (rest) this.position++;
+      const type = this.parseValueType();
+      const optional = !rest && this.at('?');
+      if (optional) this.position++;
+      params.push({ type, ...(rest && { rest }), ...(optional && { optional }) });
+    }
+    this.position++;
+    this.expect('->');
+    return { params, returns: this.parseType() };
   }
 
   private parseExpression(minPrecedence: number): Expression {
@@ -124,8 +191,11 @@ export class Parser {
   }
 
   private at(punctuation: string): boolean {
-    const token = this.peek();
-    return token.kind === 'punctuation' && token.text === punctuation;
+    return this.isPunctuation(this.peek(), punctuation);
+  }
+
+  private isPunctuation(token: Token | undefined, punctuation: string): boolean {
+    return token?.kind === 'punctuation' && token.text === punctuation;
   }
 
   private expect(punctuation: string): void {

@@ -16,7 +16,7 @@ beforeEach(() => {
   root.append(autocomplete.element);
   autocomplete.setCompletions([
     { name: 'sum', params: '...values' },
-    { name: 'sq', params: 'x' },
+    { name: 'sq', params: 'x: number' },
     { name: 'clear', params: '' },
     { name: 'span' },
   ]);
@@ -27,7 +27,7 @@ beforeEach(() => {
 describe('Autocomplete', () => {
   it('suggests the names starting with the word at the caret, the first selected', () => {
     driver.type('1 + s');
-    expect(driver.suggestions()).toEqual(['*sum(...values)', 'sq(x)', 'span']);
+    expect(driver.suggestions()).toEqual(['*sum(...values)', 'sq(x: number)', 'span']);
     expect(autocomplete.isOpen).toBe(true);
     expect(driver.input.getAttribute('aria-expanded')).toBe('true');
     expect(driver.input.getAttribute('aria-activedescendant')).toBe('sheet-1-suggestions-0');
@@ -87,11 +87,11 @@ describe('Autocomplete', () => {
   it('moves the selection, wrapping around', () => {
     driver.type('s');
     autocomplete.move(-1);
-    expect(driver.suggestions()).toEqual(['sum(...values)', 'sq(x)', '*span']);
+    expect(driver.suggestions()).toEqual(['sum(...values)', 'sq(x: number)', '*span']);
     expect(driver.input.getAttribute('aria-activedescendant')).toBe('sheet-1-suggestions-2');
     autocomplete.move(1);
     autocomplete.move(1);
-    expect(driver.suggestions()).toEqual(['sum(...values)', '*sq(x)', 'span']);
+    expect(driver.suggestions()).toEqual(['sum(...values)', '*sq(x: number)', 'span']);
   });
 
   it('inserts a function with "(", one without params with "()", a variable alone', () => {

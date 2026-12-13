@@ -240,6 +240,7 @@
       notes: Columns count from the start of the entry, so they're off for multi-line entries.
     - id: 10
       title: User functions declare their types
+      done: true
       notes: >
         Every type comes from a literal (number, string) or a built-in's return type; user
         functions are the exception, so they declare the type of each parameter and the type
@@ -251,18 +252,21 @@
       tasks:
         - id: 50
           title: Built-ins declare their return types
+          done: true
           notes: >
             sheetGlobals entries declare return types next to the parameter types they declare
             since #4 (`takes`). Functions with no value (clear, exit) return `void`; void is only
             a return type, never a parameter's, and assigning it stays a TypeError.
         - id: 51
           title: Type annotations on user functions
+          done: true
           notes: >
             Syntax decided: `f(x: number) -> number = x^2`, every param typed. A definition
             without types (`f(x) = x^2`) is a SyntaxError. Bump LANGUAGE_VERSION; the migration
             deletes all saved user functions, and the results and variables holding one.
         - id: 52
           title: Check the body's type when a function is defined
+          done: true
           notes: >
             The body's type, worked out from the parameter types, literals and built-ins' return
             types, must match the return type, or the definition is a TypeError. Decided: every
@@ -270,18 +274,21 @@
             checked; the function itself has its declared signature, so it can call itself.
         - id: 53
           title: Check names looked up at call time when called
+          done: true
           notes: >
             The body also uses variables and other user functions (not l<n>, #58), whose types can change
             after the definition: they're checked again when called, also a TypeError.
             The body is checked again as at its definition, against the names' current types.
         - id: 54
           title: Function types carry their signature
+          done: true
           notes: >
             `function(number) -> number`, so calls to a function parameter are checked at
             definition too; passing a function whose signature doesn't match is a TypeError.
             Built-ins get signatures from their parameter and return types (`function() -> void`
             for clear). A variadic built-in marks its last parameter with `...`: sum is
-            `function(...number) -> number`, and also takes one list of numbers (an overload?).
+            `function(...number) -> number`, and also takes one list of numbers: not an overload
+            in its signature, a rule for any `function(...number)` called with one list.
     - id: 58
       title: Function bodies can't use l<n>
       notes: >
@@ -329,7 +336,9 @@
         ff(...xs) = sum(xs)>), and autocomplete shows `...xs` like a built-in's. `...` is a
         SyntaxError today, so no saved state holds one: likely no LANGUAGE_VERSION bump. Also
         for anonymous functions (#23) once they exist ((...xs) => sum(xs)). Syntax decided:
-        `...xs`, as in JS and the built-ins' params.
+        `...xs`, as in JS and the built-ins' params. Since #10, params declare their types: open
+        whether `...xs: number` types each argument (xs being a list, as in function types'
+        `...number`) or the list itself.
     - id: 69
       title: ai(prompt) asks a configured LLM, returns its response as a string
       notes: >
@@ -373,7 +382,9 @@
         source text, shown and saved as such (<user function x => x^2>). Using an enclosing function's
         parameter in the body (h(v) = map(x => x + v, l)) throws a SyntaxError when h is defined,
         rather than silently finding a sheet variable v at call time; pass the value as an
-        argument instead. Open: the syntax (x => x^2, (x, y) => x + y, () => ...).
+        argument instead. Open: the syntax (x => x^2, (x, y) => x + y, () => ...). Since #10,
+        user functions declare their types: an anonymous one needs them too ((x: number) -> number
+        => x^2?), or they could come from where it's passed (map's function(any) -> any).
       tasks:
         - id: 62
           title: Decide the syntax

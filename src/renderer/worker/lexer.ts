@@ -7,7 +7,10 @@ export type Token =
 
 export const NUMBER = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
 const IDENTIFIER = /[A-Za-z_]\w*/y;
-const PUNCTUATION = '+-*/%^(),=';
+const PUNCTUATION = '+-*/%^(),=:?';
+// Punctuation of more than one character, read before the single ones: a definition's return
+// type (`-> number`) and a variadic parameter's type (`function(...number) -> number`).
+const LONG_PUNCTUATION = ['->', '...'];
 
 // String escapes: JSON's, which is how results show strings, so a shown string can be typed
 // back in. Plus `\uXXXX`.
@@ -35,10 +38,14 @@ export class Lexer {
       const char = this.source[this.position];
       const number = this.match(NUMBER);
       const identifier = number === undefined ? this.match(IDENTIFIER) : undefined;
+      const long = LONG_PUNCTUATION.find((text) => this.source.startsWith(text, this.position));
       if (number !== undefined) tokens.push({ kind: 'number', text: number, column });
       else if (identifier !== undefined) tokens.push({ kind: 'identifier', text: identifier, column });
       else if (char === '"') tokens.push(this.string(column));
-      else if (PUNCTUATION.includes(char)) {
+      else if (long !== undefined) {
+        tokens.push({ kind: 'punctuation', text: long, column });
+        this.position += long.length;
+      } else if (PUNCTUATION.includes(char)) {
         tokens.push({ kind: 'punctuation', text: char, column });
         this.position++;
       } else {

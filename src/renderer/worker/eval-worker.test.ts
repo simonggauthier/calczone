@@ -32,11 +32,11 @@ describe('eval worker', () => {
 
   it('answers an entry with its result, then the state and names', () => {
     posted.length = 0;
-    send({ type: 'eval', id: 7, label: 1, code: 'f(x) = x * 2' });
+    send({ type: 'eval', id: 7, label: 1, code: 'f(x: number) -> number = x * 2' });
     expect(posted.map(({ type }) => type)).toEqual(['result', 'state', 'globals']);
-    expect(posted[0]).toEqual({ type: 'result', id: 7, ok: true, text: '<user function f(x) = x * 2>' });
-    expect(posted[1]).toMatchObject({ state: { language: LANGUAGE_VERSION, functions: ['f(x) = x * 2'] } });
-    expect(posted[2]).toMatchObject({ globals: expect.arrayContaining([{ name: 'f', params: 'x' }]) });
+    expect(posted[0]).toEqual({ type: 'result', id: 7, ok: true, text: '<user function f(x: number) -> number = x * 2>' });
+    expect(posted[1]).toMatchObject({ state: { language: LANGUAGE_VERSION, functions: ['f(x: number) -> number = x * 2'] } });
+    expect(posted[2]).toMatchObject({ globals: expect.arrayContaining([{ name: 'f', params: 'x: number' }]) });
 
     posted.length = 0;
     send({ type: 'eval', id: 8, label: 2, code: 'l1(' });

@@ -17,15 +17,16 @@ are explicit built-ins: `s(3)` is `"3"`, `n("3")` is `3`.
 **Every type comes from a literal or a built-in.** The only literals are numbers and strings;
 every other type is the return type of a built-in function (`clear()` gives "no value", a
 chart or an image would come from the built-in that makes it). New types don't add new
-literal syntax. Functions defined in the sheet (`f(x) = ...`) are the one exception so far:
-they come from a definition. They will have to declare their parameter and return types,
-and the definition is validated against them (see phase 3).
+literal syntax. Functions defined in the sheet are the one exception so far: they come from a
+definition, so they declare their parameter and return types
+(`sq(x: number) -> number = x^2`), and the definition is validated against them (see phase 3).
 
 ## Where it stands
 
 Values are numbers, strings, functions (built-in or defined in the sheet), lists and "no value"
-(`undefined`, from `clear()` / `exit()`). Done: phases 1 and 2, single-line functions from
-phase 3, strings, `title()` and lists from phase 4, and autosave from phase 5. Next up: rich
+(`undefined`, from `clear()` / `exit()`). Done: phases 1 and 2, single-line functions with
+declared types from phase 3, strings, `title()` and lists from phase 4, and autosave from
+phase 5. Next up: rich
 results, then note taking written in the language (see Open decisions for both), then
 comparisons, `if` and loops.
 
@@ -44,7 +45,7 @@ comparisons, `if` and loops.
   assigned value and takes an `l<n>` like any other. The value must exist (`a = exit()` is a
   `TypeError`); if evaluating it fails, the variable keeps its old value.
 - Variables and user functions share one set of names, last one wins: `f = 3` replaces a
-  function `f`, and `f(x) = ...` a variable `f`. Results holding the old value keep it. Names
+  function `f`, and `f(x: number) -> number = ...` a variable `f`. Results holding the old value keep it. Names
   can't be built-ins or `l<n>`.
 - `clear()` deletes variables too, like results and functions: it resets the sheet. Esc keeps
   them. **Later:** clearing deletes only the results and keeps variables and functions, with
@@ -61,15 +62,16 @@ comparisons, `if` and loops.
 - **Function values (done):** a built-in named without parentheses (`title`) is a function
   value, shown and saved as `<built-in function title>`. Any name holding a function can be called
   (`l3("Budget")`, or a parameter), with the same argument checks as a direct call.
-- **Single-line functions (done):** `f(x) = x^2 + 1`, one expression on one line. The entry's
-  value is the function, shown as `<user function f(x) = x^2 + 1>`. Redefining replaces it (results
-  holding the old one keep it). Names can't be built-ins or `l<n>`. Functions take any values,
-  functions included: `twice(f, x) = f(f(x))`, then `twice(sq, 3)`.
+- **Single-line functions (done):** `f(x: number) -> number = x^2 + 1`, one expression on one
+  line. The entry's value is the function, shown as `<user function f(x: number) -> number = x^2 + 1>`.
+  Redefining replaces it (results holding the old one keep it). Names can't be built-ins or
+  `l<n>`. Functions take any values, functions included:
+  `twice(f: function(number) -> number, x: number) -> number = f(f(x))`, then `twice(sq, 3)`.
 - Functions see their parameters only, with no closures; other names (`l<n>`, variables,
   functions, built-ins) are looked up when called. A function is then fully described by its source text,
   which is how sessions save it. `clear()` deletes functions;
   Esc keeps them.
-- **Later:** bodies can't use `l<n>`: defining `f(x) = x + l3` throws. Results belong to the
+- **Later:** bodies can't use `l<n>`: defining `f(x: number) -> number = x + l3` throws. Results belong to the
   log, which clearing empties; functions outlive it. Saved functions using one are dropped by
   a migration (a `LANGUAGE_VERSION` bump). See journal #58.
 - **Later:** variadic user functions. A last parameter marked with `...`, like the built-ins'
@@ -77,24 +79,29 @@ comparisons, `if` and loops.
   it are still required. See journal #68.
 - Recursion works but can't stop without `if` (phase 4): it ends in a `RangeError`.
 - Only a name can be called (`sum(...)`, `l3(...)`), not any expression (`(l3)(1)`).
-- **Later:** declared types. A user function declares the type of each parameter and the type
-  it returns (syntax open, e.g. `f(x: number): number = x^2`). The definition is validated:
-  the body's type, worked out from the parameter types, literals and built-ins' return types,
-  must match the declared return type, or the definition is a `TypeError`. Names the body
-  looks up at call time (variables, other user functions) can change type after the
-  definition, so they're checked again when called. Types are `number`, `string`, `function`
-  and `list` (open: whether a list type names its items' type, `list(number)`), then the types
-  built-ins define as they're added (a chart, an image...). So
-  built-ins declare their return types too. A function type carries its signature
-  (`function(number): number`), so calls to a function parameter are checked at definition,
-  and passing a function with a different signature is a `TypeError`; built-ins declare
-  their parameter types as well. Functions with no value (`clear`, `exit`) return `void`
-  (`function(): void`): it's only a return type, never a parameter's, and assigning it is
-  still a `TypeError`. A variadic built-in marks its last parameter with `...`: `sum` is
-  `function(...number): number`, and also takes one list of numbers (an overload, or a
-  separate signature: open). Existing functions have no types: this bumps
-  `LANGUAGE_VERSION`, and the migration deletes all saved user functions, along with the
-  results and variables holding one.
+- **Declared types (done):** a user function declares the type of each parameter and the type
+  it returns: `sq(x: number) -> number = x^2`; `f(x) = ...` is a `SyntaxError`. Types are
+  `number`, `string`, `list`, `any` and function types, then the types built-ins define as
+  they're added (a chart, an image...). A list type doesn't name its items' type, so `at()`
+  returns `any`, which annotations can use too. A function type carries its signature
+  (`function(number, string?) -> number`, `function(...number) -> number`), so calls to a
+  function parameter are checked at definition, and passing a function with a different
+  signature is a `TypeError`. Built-ins declare their return types, which with their
+  parameter types make their signatures: `clear` is `function() -> void`. `void` (no value)
+  is only a return type, never a parameter's, and assigning it is still a `TypeError`.
+  `sum` is `function(...number) -> number`, and still also takes one list of numbers.
+- The definition is validated: the body's type, worked out from the parameter types, literals,
+  and what every name it uses holds when it's defined, must match the declared return type, or
+  the definition is a `TypeError`. A name with nothing in it is a `ReferenceError`, except the
+  function itself, whose signature is declared. A value typed `any` passes, and is checked
+  when it runs. Names the body looks up at call time (variables, other user functions) can
+  change type after the definition, so the body is checked again when called
+  (`f() is no longer valid: a is a string, not a number`). Arguments are checked against the
+  parameter types, and the result against the return type. Existing functions had no types:
+  language version 4, whose migration deletes all saved user functions, along with the results
+  and variables holding one.
+- **Later, maybe:** list types that name their items' type (`list(number)`), so `at()` needs
+  no `any`.
 - **Later:** multi-line bodies, once there are statements to put in them.
 - **Maybe:** anonymous functions (`x => x^2`, `() => f2(5)`), to pass to `map` or to fix a
   function's arguments without naming a wrapper. No closures: like user functions, the body
@@ -134,8 +141,8 @@ comparisons, `if` and loops.
   as the console shows them (built-in function values by name), lists item by item. Variables (phase 2, values
   formatted the same way) and user functions as source (phase 3) go into `InterpreterState`.
 - **Language versioning (done):** each saved `InterpreterState` records the `language` version it
-  was written in (`LANGUAGE_VERSION`, currently 2, since lists; absent in older saves, which
-  are 1). On
+  was written in (`LANGUAGE_VERSION`, currently 4, since user functions declare their types;
+  absent in older saves, which are 1). On
   restore, the worker runs migrations from that version up to the current one. A session from
   a newer version can't be read: it's set aside as `session-unreadable-<time>.json`, as a corrupt
   one is, and a fresh sheet opens. Breaking changes in the phases above (keywords like `if`, a
@@ -148,7 +155,7 @@ comparisons, `if` and loops.
 
 ## Open decisions
 
-- Syntax style: single-line functions are math-like (`f(x) = ...`). Multi-line bodies are still
+- Syntax style: single-line functions are math-like (`f(x: number) -> number = ...`). Multi-line bodies are still
   open: keep that form or use a keyword-based one (`fn f(x) { ... }`).
 - Notes: sheets should hold notes next to calculations, each one an entry the language accepts
   (no free-text bypass). The language grows to fit them: comments, strings shown as prose,

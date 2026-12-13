@@ -18,8 +18,8 @@ export interface InterpreterState {
   // versioning, which are version 1.
   language?: number;
   results: SavedResult[];
-  // The sheet's functions, as their definitions (`f(x) = x^2`). Absent in sessions saved
-  // before functions existed.
+  // The sheet's functions, as their definitions (`sq(x: number) -> number = x^2`). Absent in
+  // sessions saved before functions existed.
   functions?: string[];
   // The sheet's variables. Absent in sessions saved before variables existed.
   variables?: SavedVariable[];
