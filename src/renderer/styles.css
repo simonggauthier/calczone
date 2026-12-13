@@ -77,3 +77,86 @@ body {
   overflow: auto;
   padding: 16px;
 }
+
+.console {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 13px;
+}
+
+.console-output {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.console-line {
+  padding: 3px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid color-mix(in srgb, CanvasText 8%, transparent);
+}
+
+.console-entry::before,
+.console-result::before {
+  display: inline-block;
+  width: 1.5em;
+  opacity: 0.5;
+}
+
+.console-entry::before {
+  content: '›';
+}
+
+.console-result::before {
+  content: '←';
+}
+
+.console-log,
+.console-error {
+  padding-left: 1.5em;
+}
+
+.console-result {
+  color: color-mix(in srgb, CanvasText 75%, Canvas);
+}
+
+.console-error {
+  color: #d33;
+  background: color-mix(in srgb, #d33 8%, transparent);
+}
+
+.console-warn {
+  color: #b80;
+  background: color-mix(in srgb, #b80 8%, transparent);
+}
+
+.console-input-row {
+  display: flex;
+  align-items: flex-start;
+  flex: none;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, CanvasText 20%, transparent);
+}
+
+.console-prompt {
+  width: 1.5em;
+  flex: none;
+  padding: 2px 0;
+  opacity: 0.5;
+}
+
+.console-input {
+  flex: 1;
+  font: inherit;
+  padding: 2px 0;
+  border: none;
+  outline: none;
+  resize: none;
+  background: none;
+  color: inherit;
+  field-sizing: content;
+  max-height: 40vh;
+}
