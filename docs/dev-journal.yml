@@ -281,6 +281,15 @@
         are picked (select and Delete, a right-click menu, a built-in), whether deleting one also
         deletes its l<n> (and what then happens to results that referenced it), and whether
         deleting a definition's entry deletes the function or variable. Overlaps with #57.
+    - id: 67
+      title: Show whether a function is a built-in or user-defined
+      done: true
+      notes: >
+        A function value shows its kind: <built-in function sum>, <user function f(x) = x^2>
+        ("built-in", the language's word for native functions). Saved states hold the same
+        text, so restore tells the kinds apart by it rather than by a `(` in the text.
+        LANGUAGE_VERSION 3: the migration rewrites saved <function …> values (results,
+        variables, list items), as built-in when the text has no `(`, as user otherwise.
 
 - section: Wishes
   items:
@@ -304,7 +313,7 @@
         named wrapper, g() = f2(5), then f(g); this would be f(() => f2(5)). Moved from AI
         suggestions. No closures, decided: like user functions, the body sees only its own
         parameters, and other names are looked up at call time. So it's fully described by its
-        source text, shown and saved as such (<function x => x^2>). Using an enclosing function's
+        source text, shown and saved as such (<user function x => x^2>). Using an enclosing function's
         parameter in the body (h(v) = map(x => x + v, l)) throws a SyntaxError when h is defined,
         rather than silently finding a sheet variable v at call time; pass the value as an
         argument instead. Open: the syntax (x => x^2, (x, y) => x + y, () => ...).
@@ -346,9 +355,9 @@
         - id: 66
           title: Show, save and restore them
           notes: >
-            format shows <function x => x^2>; saveValue keeps it as that text, alone or in a
-            list. restoreValue's functionFromText takes text without `(` as a built-in's name:
-            tell an anonymous function by its `=>` and parse it back as an expression. Restoring
+            format shows <user function x => x^2>; saveValue keeps it as that text, alone or
+            in a list. restoreValue parses a user function's text as a definition: tell an
+            anonymous function by its `=>` and parse it back as an expression. Restoring
             one that no longer parses fails that result, like a user function today. Update
             CLAUDE.md and the roadmap.
 

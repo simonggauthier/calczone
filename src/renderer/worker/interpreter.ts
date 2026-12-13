@@ -9,9 +9,9 @@ import { findSheetGlobal, sheetGlobalInfo, type ArgType, type CallContext, type 
 import { UserFunction } from './user-function';
 import { isFunction, isList, list, typeName, type Defined, type SheetFunction, type Value } from './value';
 
-// How a function value is shown and saved: `<function title>` for a built-in,
-// `<function f(x) = x^2>` for a user function.
-const FUNCTION_TEXT = /^<function (.*)>$/;
+// How a function value is shown and saved: `<built-in function title>`, or
+// `<user function f(x) = x^2>`.
+const FUNCTION_TEXT = /^<(built-in|user) function (.*)>$/s;
 
 // An entry's outcome, kept as `l<label>`. The error is kept formatted, as it's shown.
 type Result = { ok: true; value: Value } | { ok: false; error: string };
@@ -299,17 +299,16 @@ function restoreValue(saved: SavedValue | null): Result {
   const match = FUNCTION_TEXT.exec(text);
   if (!match) return { ok: true, value: parseFormatted(text) };
   try {
-    return { ok: true, value: functionFromText(match[1]) };
+    return { ok: true, value: match[1] === 'user' ? parseFunction(match[2]) : findBuiltin(match[2]) };
   } catch (error) {
     return { ok: false, error: formatError(error) };
   }
 }
 
-// What `<function …>` holds: a built-in's name, or a user function's source.
-function functionFromText(text: string): SheetFunction {
-  if (text.includes('(')) return parseFunction(text);
-  const builtin = findSheetGlobal(text);
-  if (!builtin) throw new ReferenceError(`${text} is not defined`);
+// The built-in named in a saved `<built-in function …>`.
+function findBuiltin(name: string): SheetGlobal {
+  const builtin = findSheetGlobal(name);
+  if (!builtin) throw new ReferenceError(`${name} is not defined`);
   return builtin;
 }
 

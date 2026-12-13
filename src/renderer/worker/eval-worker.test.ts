@@ -34,7 +34,7 @@ describe('eval worker', () => {
     posted.length = 0;
     send({ type: 'eval', id: 7, label: 1, code: 'f(x) = x * 2' });
     expect(posted.map(({ type }) => type)).toEqual(['result', 'state', 'globals']);
-    expect(posted[0]).toEqual({ type: 'result', id: 7, ok: true, text: '<function f(x) = x * 2>' });
+    expect(posted[0]).toEqual({ type: 'result', id: 7, ok: true, text: '<user function f(x) = x * 2>' });
     expect(posted[1]).toMatchObject({ state: { language: LANGUAGE_VERSION, functions: ['f(x) = x * 2'] } });
     expect(posted[2]).toMatchObject({ globals: expect.arrayContaining([{ name: 'f', params: 'x' }]) });
 

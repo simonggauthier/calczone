@@ -112,7 +112,7 @@ describe('built-ins', () => {
     ['sum()', '0'],
     ['avg(1, 2, 3, 4)', '2.5'],
     ['avg()', 'NaN'],
-    ['sum', '<function sum>'],
+    ['sum', '<built-in function sum>'],
     ['sum * 2', 'TypeError: sum is a function, not a number'],
     ['sum + 1', 'TypeError: + needs two numbers, two strings or two lists, got a function and a number'],
     ['s(sum)', 'TypeError: sum is a function, not a number'],
@@ -151,7 +151,7 @@ describe('lists', () => {
   cases([
     ['list(1, "a", list(2))', 'list(1, "a", list(2))'],
     ['list()', 'list()'],
-    ['list(sum)', 'list(<function sum>)'],
+    ['list(sum)', 'list(<built-in function sum>)'],
     ['range(3)', 'list(0, 1, 2)'],
     ['range(2, 5)', 'list(2, 3, 4)'],
     ['range(0, 1, 0.25)', 'list(0, 0.25, 0.5, 0.75)'],
@@ -207,20 +207,20 @@ describe('results', () => {
     ['l9', 'ReferenceError: l9 is not defined'],
     [['1', 'l01'], 'ReferenceError: l01 is not defined'],
     [['sum', 'l1(1, 2)'], '3'],
-    [['title', 'l1'], '<function title>'],
+    [['title', 'l1'], '<built-in function title>'],
     [['1', 'l1(2)'], 'TypeError: l1 is not a function'],
   ]);
 });
 
 describe('user functions', () => {
   cases([
-    ['sq(x) = x^2', '<function sq(x) = x^2>'],
-    ['  sq(x)   =  x^2  ', '<function sq(x)   =  x^2>'],
-    ['one() = 1', '<function one() = 1>'],
+    ['sq(x) = x^2', '<user function sq(x) = x^2>'],
+    ['  sq(x)   =  x^2  ', '<user function sq(x)   =  x^2>'],
+    ['one() = 1', '<user function one() = 1>'],
     [['sq(x) = x^2', 'sq(3)'], '9'],
     [['one() = 1', 'one() + one()'], '2'],
     [['sq(x) = x^2', 'sq(1, 2)'], 'TypeError: sq() takes 1 argument, got 2'],
-    [['sq(x) = x^2', 'sq'], '<function sq(x) = x^2>'],
+    [['sq(x) = x^2', 'sq'], '<user function sq(x) = x^2>'],
     [['sq(x) = x^2', '-sq'], 'TypeError: sq is a function, not a number'],
     [['twice(f, x) = f(f(x))', 'sq(x) = x^2', 'twice(sq, 3)'], '81'],
     [['twice(f, x) = f(f(x))', 'twice(s, 3)'], 'TypeError: f() is a string, not a number'],
@@ -230,7 +230,7 @@ describe('user functions', () => {
     [['f(x) = g(x)', 'g(x) = x * 2', 'f(4)'], '8'],
     [['f(x) = 1', 'f(x) = 2', 'l1(0) + f(0)'], '3'],
     [['f(sum) = sum', 'f(2)'], '2'],
-    [['f(x) = x', 'f(f)'], '<function f(x) = x>'],
+    [['f(x) = x', 'f(f)'], '<user function f(x) = x>'],
     [['f(x) = f(x)', 'f(1)'], 'RangeError: Maximum call stack size exceeded'],
     ['sum(x) = x', "SyntaxError: sum is a built-in and can't be redefined"],
     ['l1(x) = x', 'SyntaxError: l1 is reserved for entry results'],
@@ -264,7 +264,7 @@ describe('variables', () => {
     // Variables and functions share one set of names, last one wins.
     [['f(x) = x', 'f = 3', 'f'], '3'],
     [['f(x) = x', 'f = 3', 'f(1)'], 'TypeError: f is not a function'],
-    [['a = 3', 'a(x) = x', 'a'], '<function a(x) = x>'],
+    [['a = 3', 'a(x) = x', 'a'], '<user function a(x) = x>'],
     [['f(x) = x', 'f = 3', 'l1(7)'], '7'],
   ]);
 

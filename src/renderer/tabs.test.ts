@@ -176,7 +176,7 @@ describe('saving and restoring sheets', () => {
       'k = 3',
       'l1 ← 3',
       'sq(x) = x^2',
-      'l2 ← <function sq(x) = x^2>',
+      'l2 ← <user function sq(x) = x^2>',
       'title("Squares")',
       'l3 ← "Squares"',
     ]);

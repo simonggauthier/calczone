@@ -168,7 +168,7 @@ describe('suggestions', () => {
     console_.type('g = av');
     expect(console_.suggestions()).toEqual(['*av(x)', 'avg(...values)']);
     console_.press('Enter');
-    expect((await console_.waitForLines(8)).slice(6)).toEqual(['g = av', 'l4 ← <function av(x) = x>']);
+    expect((await console_.waitForLines(8)).slice(6)).toEqual(['g = av', 'l4 ← <user function av(x) = x>']);
   });
 
   it("don't show for the word alone", async () => {
@@ -224,7 +224,7 @@ describe('stopping and clearing', () => {
       'k = 2',
       'l1 ← 2',
       'f(x) = x * k',
-      'l2 ← <function f(x) = x * k>',
+      'l2 ← <user function f(x) = x * k>',
       'f(1)',
       'Evaluation stopped. Results in this sheet were reset.',
     ]);

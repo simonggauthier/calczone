@@ -6,13 +6,14 @@ import { UserFunction } from './user-function';
 import { isList, type Defined, type Value } from './value';
 
 // Strings are shown quoted and escaped as JSON, which is also valid sheet syntax. A function
-// value is shown as `<function title>` for a built-in, with its definition for a user function:
-// `<function f(x) = x^2>`. A list is shown as the call that makes it: `list(1, "a", list(2))`.
+// value is shown with its kind: `<built-in function title>`, or a user function with its
+// definition, `<user function f(x) = x^2>`. A list is shown as the call that makes it:
+// `list(1, "a", list(2))`.
 export function format(value: Value): string {
   if (value === undefined) return 'undefined';
   if (isList(value)) return `list(${value.map(format).join(', ')})`;
-  if (value instanceof UserFunction) return `<function ${value.source}>`;
-  if (typeof value === 'object') return `<function ${value.name}>`;
+  if (value instanceof UserFunction) return `<user function ${value.source}>`;
+  if (typeof value === 'object') return `<built-in function ${value.name}>`;
   if (typeof value === 'string') return JSON.stringify(value);
   return Object.is(value, -0) ? '-0' : String(value);
 }

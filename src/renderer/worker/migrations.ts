@@ -3,7 +3,7 @@
 // can't rely on the current lexer or parser to read old syntax.
 
 import { LANGUAGE_VERSION } from '../language';
-import type { InterpreterState } from '../messages';
+import type { InterpreterState, SavedValue } from '../messages';
 
 type Migration = (state: InterpreterState) => InterpreterState;
 
@@ -19,7 +19,22 @@ const MIGRATIONS: Migration[] = [
       variables: state.variables?.filter(({ name }) => !reserved.includes(name)),
     };
   },
+  // 2 → 3: function values show their kind. `<function sum>` becomes `<built-in function sum>`,
+  // and `<function f(x) = x^2>` (a source always has a `(`) `<user function f(x) = x^2>`.
+  (state) => ({
+    ...state,
+    results: state.results.map((result) => (result.ok && result.value !== null ? { ...result, value: withFunctionKinds(result.value) } : result)),
+    variables: state.variables?.map((variable) => ({ ...variable, value: withFunctionKinds(variable.value) })),
+  }),
 ];
+
+// A version 2 saved value, with its functions' kinds shown, in lists too.
+function withFunctionKinds(value: SavedValue): SavedValue {
+  if (typeof value === 'object') return { list: value.list.map(withFunctionKinds) };
+  const match = /^<function (.*)>$/s.exec(value);
+  if (!match) return value;
+  return `<${match[1].includes('(') ? 'user' : 'built-in'} function ${match[1]}>`;
+}
 
 if (MIGRATIONS.length !== LANGUAGE_VERSION - 1) {
   const expected = LANGUAGE_VERSION - 1;

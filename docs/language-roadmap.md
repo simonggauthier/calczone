@@ -59,10 +59,10 @@ comparisons, `if` and loops.
 ## 3. User functions (single-line done)
 
 - **Function values (done):** a built-in named without parentheses (`title`) is a function
-  value, shown and saved as `<function title>`. Any name holding a function can be called
+  value, shown and saved as `<built-in function title>`. Any name holding a function can be called
   (`l3("Budget")`, or a parameter), with the same argument checks as a direct call.
 - **Single-line functions (done):** `f(x) = x^2 + 1`, one expression on one line. The entry's
-  value is the function, shown as `<function f(x) = x^2 + 1>`. Redefining replaces it (results
+  value is the function, shown as `<user function f(x) = x^2 + 1>`. Redefining replaces it (results
   holding the old one keep it). Names can't be built-ins or `l<n>`. Functions take any values,
   functions included: `twice(f, x) = f(f(x))`, then `twice(sq, 3)`.
 - Functions see their parameters only, with no closures; other names (`l<n>`, variables,
