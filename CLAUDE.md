@@ -125,6 +125,7 @@ curl -s localhost:9333/json   # pick the target whose url ends in index.html (wo
 
 - Commit when you see fit, without waiting to be asked: when a piece of work is done and
   verified (a feature, a fix, a journal or docs update), before starting something unrelated.
+- For now, everything goes on `main`: commit there directly, no branches or PRs.
 - A commit includes everything in the working tree, including the user's own changes.
 - Run `npm test` before every commit, docs-only ones included (the journal is tested). Don't
   commit with failing tests: fix the code, or the test if the behavior changed on purpose.
