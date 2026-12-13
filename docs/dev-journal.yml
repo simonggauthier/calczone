@@ -199,10 +199,10 @@
             Different types are a TypeError (eq(1, "1")), not false. Decided: lists are equal
             with the same items in the same order (a different length is false); functions are
             a TypeError for now (eq(sum, sum)); eq(NaN, NaN) is true, so eq(x, x) always is.
-            Booleans come from built-in constants `true` and `false`, not literals: names that
-            hold a value rather than functions, a new kind of built-in (pi and e, #18, could be
-            the next). Shown and saved as `true`/`false`, so a shown boolean can be typed back
-            in; autocomplete lists them like variables (no `(`). No conversions: s takes only
+            Booleans come from built-in functions with no params, true() and false(), not
+            literals or constants (`true` alone is <built-in function true>). Shown and saved as
+            the call that makes them, `true()`/`false()`, like lists, so a shown boolean can be
+            typed back in. No conversions: s takes only
             numbers and n only strings, so s(true) is a TypeError. eq is the only built-in that
             returns a boolean until comparisons (#41) and logical operators (#42). Open: two
             lists whose items differ in type at the same index (list(1) and list("1")), false

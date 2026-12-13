@@ -118,8 +118,8 @@ comparisons, `if` and loops.
   names are reserved: language version 2, whose migration drops the sheet's functions and
   variables that had them.
 - Then, possibly: comparisons, `if`, and loops. Esc already stops a runaway loop by
-  terminating the worker. First a boolean type, with no literal: the built-in constants `true`
-  and `false` (names holding a value, a new kind of built-in), and `eq(x, y)`, which compares
+  terminating the worker. First a boolean type, with no literal: built-ins `true()` and
+  `false()` make one, and it's shown as that call, like a list. `eq(x, y)` compares
   two values of the same type (different types, or functions, throw a `TypeError`; lists are
   compared item by item; `eq(NaN, NaN)` is true). No conversions to or from booleans. The
   comparison operators then return it too.
