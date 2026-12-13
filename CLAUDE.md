@@ -25,7 +25,7 @@ No linter. Unit tests (`*.test.ts` next to the code, typechecked with it) cover 
 (`interpreter.test.ts`: tables of entries and what the console shows, via `TestSheet` in
 `worker/test-sheet.ts`), saving and migrating interpreter states, the worker's messages, and the
 renderer's DOM-free parts (`parseSession`, `parseJournal`, which also checks the real journal,
-`InputHistory`). Add cases with every language change; run `npm test` before committing. Built-ins
+`InputHistory`). Add cases with every language change; run them before every commit (see Git). Built-ins
 that post (`title`, `clear`, `exit`) need `capturePosts()`: Node has no `postMessage`. The UI has
 no tests yet (#16): verify UI changes by driving the app (below).
 
@@ -108,3 +108,5 @@ curl -s localhost:9333/json   # pick the target whose url ends in index.html (wo
 - Commit when you see fit, without waiting to be asked: when a piece of work is done and
   verified (a feature, a fix, a journal or docs update), before starting something unrelated.
 - A commit includes everything in the working tree, including the user's own changes.
+- Run `npm test` before every commit, docs-only ones included (the journal is tested). Don't
+  commit with failing tests: fix the code, or the test if the behavior changed on purpose.
