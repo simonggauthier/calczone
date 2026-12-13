@@ -18,7 +18,8 @@ joins two strings, and nothing mixes a number with another type (`"a" + 1`, `-"a
 
 Values are numbers, strings, functions (built-in or defined in the sheet) and "no value"
 (`undefined`, from `clear()` / `exit()`). Done: phase 1, single-line functions from phase 3,
-strings and `title()` from phase 4, and autosave from phase 5. Next up: variables (phase 2).
+strings and `title()` from phase 4, and autosave from phase 5. Next up: note taking written in
+the language (see Open decisions), then variables (phase 2).
 
 ## 1. Arithmetic (done)
 
@@ -89,6 +90,9 @@ strings and `title()` from phase 4, and autosave from phase 5. Next up: variable
 
 - Syntax style: single-line functions are math-like (`f(x) = ...`). Multi-line bodies are still
   open: keep that form or use a keyword-based one (`fn f(x) { ... }`).
+- Notes: sheets should hold notes next to calculations, each one an entry the language accepts
+  (no free-text bypass). The language grows to fit them: comments, strings shown as prose,
+  embedded values. Syntax and display are undecided; see the journal item.
 - Exact decimals (`0.1 + 0.2 = 0.3`) vs plain floats.
 - Error positions: columns currently count from the start of the entry, so they're off for
   multi-line entries. Switch to line:column.
