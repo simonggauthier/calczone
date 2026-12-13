@@ -40,3 +40,53 @@
     - title: Test the Mac and Linux targets
     - title: Automated tests
       notes: There are none yet; changes are verified by driving the app.
+
+# Features Claude suggests when asked. Moved to Next or Wishes once the user picks them.
+- section: AI suggestions
+  items:
+    - title: Live preview of the result while typing
+      notes: >
+        Show the input's value greyed out under it as you type, like a browser console. Needs a
+        side-effect-free evaluation in the worker: built-ins like title() and clear() must not
+        run, and nothing is stored in l<n>. Debounced, and cut short if it runs too long.
+    - title: Math library (sqrt, sin, ln, pi, round, min, max...)
+      notes: >
+        The everyday calculator built-ins. Open: are pi and e constants (needs names that aren't
+        calls, like variables) or functions (pi())? Degrees or radians for trig, or both?
+    - title: Units (3 km + 200 m, 5 ft in cm)
+      notes: >
+        A number with a unit is a new type: adding meters to seconds is a TypeError, as the
+        strict types want. `in` converts. Start with length, mass, time, data sizes.
+    - title: plot(f, from, to) draws a chart in the output
+      notes: >
+        The output line holds an SVG drawn from samples the worker computes (it still sends
+        only strings/data, never code). Works with user functions and built-ins (plot(sin, 0, 6)).
+    - title: Click a result to insert its l<n>
+      notes: >
+        Clicking an output line's label inserts `l3` at the cursor; Alt+click inserts the value.
+        Quicker than reading the number off the screen.
+    - title: Syntax highlighting in the input and output
+      notes: >
+        Colour numbers, strings, names and operators. The renderer would need its own copy of the
+        lexer (or the worker sends back token spans). Also flag unbalanced parentheses.
+    - title: Anonymous functions (x => x^2)
+      notes: >
+        Function values without a name, to pass to plot() now and to map/filter once lists
+        exist. Same rule as user functions: the body sees only its parameters.
+    - title: help(name)
+      notes: >
+        Prints what a built-in does, with an example. Autocomplete could show the same one-liner
+        next to the selected suggestion. Needs a description on each sheetGlobals entry.
+    - title: Hex and binary (0xff, 0b1010, hex(n), bin(n))
+      notes: Literals plus formatting built-ins returning strings. Handy for programmers.
+    - title: Rename a tab by double-clicking it
+      notes: >
+        Edit the title in place, same effect as title('...'). Drag tabs to reorder them too.
+    - title: Zoom (Ctrl+= / Ctrl+- / Ctrl+0)
+      notes: >
+        Change the root font size (everything scales from it via rem/em). Saved with the session,
+        or as an app setting outside it?
+    - title: Copy a sheet as Markdown
+      notes: >
+        Entries and results as a Markdown code block, to paste into notes or a chat. Through the
+        clipboard API (needs a privileged call through the preload?).

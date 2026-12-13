@@ -7,6 +7,7 @@ Electron + TypeScript desktop app (electron-builder). Tabbed "sheets"; each shee
 `docs/dev-journal.yml` drives development: it's the list of what to build next.
 
 - When the user names a next feature or a wish, add it to the journal: to `Next` for planned features, to `Wishes` for maybe-somedays. Use a short `title` and put details and open questions in `notes` (folded `>`). Do this even when it isn't being built right away.
+- When the user asks for feature suggestions, add them to `AI suggestions` (same format). They aren't built from there: when the user picks one, move it to `Next` or `Wishes`.
 - When choosing what to work on, or asked "what's next", go by `Next`, in order, from the top.
 - When building a journal item, follow its notes. When it's done, mark it `done: true` in the same commit. If the plan changed while building it, update its notes, or the other items it affects.
 - Keep `docs/language-roadmap.md` consistent with the journal for language features.
