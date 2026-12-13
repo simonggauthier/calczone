@@ -45,6 +45,14 @@
         notes, done, and tasks of their own. The Journal tab shows them indented under the item,
         with a done count after its title (2/5). An item is marked done on its own, not when its
         tasks are.
+    - id: 60
+      title: Enter evaluates instead of accepting a suggestion it shouldn't
+      notes: >
+        While suggestions are shown, Enter accepts one, so an entry ending in a name that
+        prefixes another isn't evaluated: `f(x) = x * a`, with a variable `a`, becomes
+        `f(x) = x * at(` since `at` and `avg` are suggested. Open: Enter always evaluates (Tab
+        still accepts); or no suggestions while the word is already a defined name; or Enter
+        accepts only after Up/Down picked one. Update the DOM tests and CLAUDE.md's note on it.
     - id: 16
       title: Automated tests
       notes: >
@@ -263,14 +271,6 @@
         are picked (select and Delete, a right-click menu, a built-in), whether deleting one also
         deletes its l<n> (and what then happens to results that referenced it), and whether
         deleting a definition's entry deletes the function or variable. Overlaps with #57.
-    - id: 60
-      title: Enter evaluates instead of accepting a suggestion it shouldn't
-      notes: >
-        While suggestions are shown, Enter accepts one, so an entry ending in a name that
-        prefixes another isn't evaluated: `f(x) = x * a`, with a variable `a`, becomes
-        `f(x) = x * at(` since `at` and `avg` are suggested. Open: Enter always evaluates (Tab
-        still accepts); or no suggestions while the word is already a defined name; or Enter
-        accepts only after Up/Down picked one. Update the DOM tests and CLAUDE.md's note on it.
 
 - section: Wishes
   items:
