@@ -1,18 +1,33 @@
 // Built-in functions available in every sheet, called by the Interpreter.
 //
 // To add one, add an entry to `sheetGlobals`. `params` is shown by autocomplete and checked
-// against the call's argument count unless one starts with `...` (any number of arguments).
-// Arguments arrive evaluated, as numbers, or as strings with `takes: 'string'`; the Interpreter
-// rejects any other type. Avoid names matching `l<n>`, which are reserved for entry results. A
-// built-in that needs the UI posts a message that sheet-evaluator.ts handles in the renderer.
-// Named without parentheses, a built-in is a function value (its entry here), which can be
-// stored in `l<n>` and called through it: `l3(1, 2)`.
+// against the call's argument count: a param ending in `?` is optional, and one starting with
+// `...` takes any number of arguments. Arguments arrive evaluated, as numbers by default, as
+// strings with `takes: 'string'`, or with one type per param (`takes: ['list', 'number']`, the
+// last one repeating for `...`); the Interpreter rejects any other type. A variadic number
+// built-in also takes one list of numbers instead (`sum(range(5))`). `context` lets a built-in
+// call a function value as the sheet would (`map`). Avoid names matching `l<n>`, which are
+// reserved for entry results. A built-in that needs the UI posts a message that
+// sheet-evaluator.ts handles in the renderer. Named without parentheses, a built-in is a function
+// value (its entry here), which can be stored in `l<n>` and called through it: `l3(1, 2)`.
 
 import type { SheetGlobalInfo } from '../messages';
 import { format } from './format';
-import type { Value } from './interpreter';
 import { NUMBER } from './lexer';
 import { post } from './post';
+import { list, type Defined, type List, type SheetFunction, type TypeName, type Value } from './value';
+
+// The type a built-in's argument must have; `any` is any value but none.
+export type ArgType = TypeName | 'any';
+
+// What a built-in gets from the Interpreter besides its arguments.
+export interface CallContext {
+  // How each argument is named in error messages: `l3`, `f()`, `"a"`.
+  readonly descriptions: string[];
+  // Calls a function value with the same checks as a call in the sheet. `name` and
+  // `descriptions` name the function and its arguments in error messages.
+  call(fn: SheetFunction, name: string, args: Defined[], descriptions: string[]): Value;
+}
 
 interface SheetGlobalBase {
   name: string;
@@ -20,8 +35,13 @@ interface SheetGlobalBase {
 }
 
 export type SheetGlobal =
-  | (SheetGlobalBase & { takes?: 'number'; call(args: number[]): Value })
-  | (SheetGlobalBase & { takes: 'string'; call(args: string[]): Value });
+  | (SheetGlobalBase & { takes?: 'number'; call(args: number[], context: CallContext): Value })
+  | (SheetGlobalBase & { takes: 'string'; call(args: string[], context: CallContext): Value })
+  // The Interpreter checked each argument's type: `call` can cast them.
+  | (SheetGlobalBase & { takes: ArgType[]; call(args: Defined[], context: CallContext): Value });
+
+// The most items `range` makes, so that `range(1e12)` fails instead of eating the memory.
+const MAX_RANGE = 100_000;
 
 // What `n` reads: a number literal with an optional sign, or what `s` gives for NaN and ±Infinity.
 const NUMBER_TEXT = new RegExp(`^(?:[+-]?(?:${NUMBER.source}|Infinity)|NaN)$`);
@@ -53,6 +73,69 @@ const sheetGlobals: SheetGlobal[] = [
     call: ([text]) => {
       if (!NUMBER_TEXT.test(text)) throw new SyntaxError(`${format(text)} is not a number`);
       return Number(text);
+    },
+  },
+  // A list of the arguments, of any types: `list(1, "a", list(2))`. That's also how a list is
+  // shown, so a shown list can be typed back in. `list()` is empty.
+  {
+    name: 'list',
+    params: ['...items'],
+    takes: ['any'],
+    call: (items: Defined[]) => list([...items]),
+  },
+  // Numbers from `start` up to `end`, excluded, by `step`: `range(2, 5)` is list(2, 3, 4),
+  // `range(0, 1, 0.25)` list(0, 0.25, 0.5, 0.75), `range(5, 0, -2)` list(5, 3, 1). With one
+  // argument, from 0: `range(3)` is list(0, 1, 2).
+  {
+    name: 'range',
+    params: ['start', 'end?', 'step?'],
+    call: (args) => {
+      const [start, end, step = 1] = args.length === 1 ? [0, args[0]] : args;
+      if (![start, end, step].every(Number.isFinite)) throw new RangeError('range() needs finite numbers');
+      if (step === 0) throw new RangeError('range() step must not be 0');
+      const items: number[] = [];
+      for (let i = 0; step > 0 ? start + i * step < end : start + i * step > end; i++) {
+        if (i === MAX_RANGE) throw new RangeError(`range() would make more than ${MAX_RANGE} items`);
+        items.push(start + i * step);
+      }
+      return list(items);
+    },
+  },
+  // How many items a list has.
+  {
+    name: 'len',
+    params: ['list'],
+    takes: ['list'],
+    call: ([items]: Defined[]) => (items as List).length,
+  },
+  // A list's item, counting from 1: `at(list(7, 8, 9), 1)` is 7.
+  {
+    name: 'at',
+    params: ['list', 'index'],
+    takes: ['list', 'number'],
+    call: (args: Defined[]) => {
+      const [items, index] = args as [List, number];
+      if (!Number.isInteger(index) || index < 1 || index > items.length) {
+        const count = `${items.length} item${items.length === 1 ? '' : 's'}`;
+        throw new RangeError(`at() index ${format(index)} is out of range for a list of ${count}`);
+      }
+      return items[index - 1];
+    },
+  },
+  // A list of what the function gives for each item: `map(sq, range(1, 4))` is list(1, 4, 9).
+  {
+    name: 'map',
+    params: ['function', 'list'],
+    takes: ['function', 'list'],
+    call: (args: Defined[], { descriptions: [name, items], call }: CallContext) => {
+      const [fn, values] = args as [SheetFunction, List];
+      return list(
+        values.map((value, i) => {
+          const result = call(fn, name, [value], [`item ${i + 1} of ${items}`]);
+          if (result === undefined) throw new TypeError(`${name}() has no value`);
+          return result;
+        }),
+      );
     },
   },
   // Renames the sheet's tab and returns the title, on one line and trimmed. `title("")` restores

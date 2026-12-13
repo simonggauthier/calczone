@@ -25,16 +25,20 @@ export interface InterpreterState {
   variables?: SavedVariable[];
 }
 
-// A variable, its value saved as the console shows it, like a result's.
+// A value saved as the console shows it (strings quoted), since JSON can't hold NaN, ±Infinity or
+// -0. A list is saved item by item instead: its text can't be read back safely, as the source of
+// a user function inside it has no clear end.
+export type SavedValue = string | { list: SavedValue[] };
+
+// A variable and its value, saved like a result's.
 export interface SavedVariable {
   name: string;
-  value: string;
+  value: SavedValue;
 }
 
-// A stored `l<label>` result. Values are saved as the console shows them (strings quoted), since
-// JSON can't hold NaN, ±Infinity or -0.
+// A stored `l<label>` result.
 export type SavedResult =
-  | { label: number; ok: true; value: string | null } // null: no value (undefined)
+  | { label: number; ok: true; value: SavedValue | null } // null: no value (undefined)
   | { label: number; ok: false; error: string }; // formatted, e.g. "TypeError: ..."
 
 // A sheet name (a built-in, or a function or variable defined in the sheet), offered as an

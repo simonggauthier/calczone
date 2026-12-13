@@ -11,8 +11,8 @@ The language grows in phases.
 it's defined for, and anything else is a `TypeError`. Arithmetic is between numbers only, `+`
 joins two strings, and nothing mixes a number with another type (`"a" + 1`, `-"a"`,
 `sum("2")` all throw). Functions mix with nothing either (`sum + 1`, `s(sum)` throw). New types
-(lists) and operators (comparisons) follow the same rule. Conversions are explicit built-ins:
-`s(3)` is `"3"`, `n("3")` is `3`.
+(lists: `list(1) + 1` throws) and operators (comparisons) follow the same rule. Conversions
+are explicit built-ins: `s(3)` is `"3"`, `n("3")` is `3`.
 
 **Every type comes from a literal or a built-in.** The only literals are numbers and strings;
 every other type is the return type of a built-in function (`clear()` gives "no value", a
@@ -23,10 +23,10 @@ and the definition is validated against them (see phase 3).
 
 ## Where it stands
 
-Values are numbers, strings, functions (built-in or defined in the sheet) and "no value"
+Values are numbers, strings, functions (built-in or defined in the sheet), lists and "no value"
 (`undefined`, from `clear()` / `exit()`). Done: phases 1 and 2, single-line functions from
-phase 3, strings and `title()` from phase 4, and autosave from phase 5. Next up: note taking
-written in the language (see Open decisions), then lists.
+phase 3, strings, `title()` and lists from phase 4, and autosave from phase 5. Next up: note
+taking written in the language (see Open decisions), then comparisons, `if` and loops.
 
 ## 1. Arithmetic (done)
 
@@ -74,15 +74,17 @@ written in the language (see Open decisions), then lists.
   the body's type, worked out from the parameter types, literals and built-ins' return types,
   must match the declared return type, or the definition is a `TypeError`. Names the body
   looks up at call time (variables, `l<n>`, other user functions) can change type after the
-  definition, so they're checked again when called. Types are `number`, `string` and
-  `function`, then the types built-ins define as they're added (a chart, an image...). So
+  definition, so they're checked again when called. Types are `number`, `string`, `function`
+  and `list` (open: whether a list type names its items' type, `list(number)`), then the types
+  built-ins define as they're added (a chart, an image...). So
   built-ins declare their return types too. A function type carries its signature
   (`function(number): number`), so calls to a function parameter are checked at definition,
   and passing a function with a different signature is a `TypeError`; built-ins declare
   their parameter types as well. Functions with no value (`clear`, `exit`) return `void`
   (`function(): void`): it's only a return type, never a parameter's, and assigning it is
   still a `TypeError`. A variadic built-in marks its last parameter with `...`: `sum` is
-  `function(...number): number`. Existing functions have no types: this bumps
+  `function(...number): number`, and also takes one list of numbers (an overload, or a
+  separate signature: open). Existing functions have no types: this bumps
   `LANGUAGE_VERSION`, and the migration deletes all saved user functions, along with the
   results and variables holding one.
 - **Later:** multi-line bodies, once there are statements to put in them.
@@ -94,7 +96,15 @@ written in the language (see Open decisions), then lists.
   a `TypeError`, as is any other operator on a string.
 - **`title("…")` (done):** renames the tab (trimmed, on one line) and returns the title;
   `title("")` restores the default name.
-- Lists, and bring back `range(start, end, step)`, which existed in the JS version.
+- **Lists (done):** a type from built-ins, with no literal: `list(1, "a", list(2))`. Items are
+  any values, mixed, lists and functions included. Lists are shown as that call, so a shown list
+  can be typed back in. `range(start, end?, step?)` is back from the JS version (`range(3)` is
+  `list(0, 1, 2)`, end excluded; at most 100,000 items). `len(l)`; `at(l, i)` counts from 1,
+  like `l1`. `map(f, l)` calls a function on each item (`map(sq, range(1, 6))`). `+` joins two
+  lists; anything else on a list is a `TypeError`. `sum` and `avg` take numbers or one list of
+  numbers (`sum(range(1, 11))`). The session saves lists item by item. The new built-ins'
+  names are reserved: language version 2, whose migration drops the sheet's functions and
+  variables that had them.
 - Then, possibly: comparisons, `if`, and loops. Esc already stops a runaway loop by
   terminating the worker.
 
@@ -104,10 +114,11 @@ written in the language (see Open decisions), then lists.
   It's one file for all tabs. Per tab: title, input history, draft, output lines and the worker's
   `InterpreterState`, restored as a snapshot without replaying. The worker pushes a `state`
   message after every change, and a fresh worker gets a `restore` request. Results are saved
-  as the console shows them (built-in function values by name). Variables (phase 2, values
+  as the console shows them (built-in function values by name), lists item by item. Variables (phase 2, values
   formatted the same way) and user functions as source (phase 3) go into `InterpreterState`.
 - **Language versioning (done):** each saved `InterpreterState` records the `language` version it
-  was written in (`LANGUAGE_VERSION`, currently 1; absent in older saves, which are 1). On
+  was written in (`LANGUAGE_VERSION`, currently 2, since lists; absent in older saves, which
+  are 1). On
   restore, the worker runs migrations from that version up to the current one. A session from
   a newer version can't be read: it's set aside as `session-unreadable-<time>.json`, as a corrupt
   one is, and a fresh sheet opens. Breaking changes in the phases above (keywords like `if`, a

@@ -8,7 +8,18 @@ import type { InterpreterState } from '../messages';
 type Migration = (state: InterpreterState) => InterpreterState;
 
 // MIGRATIONS[v - 1] turns a version v state into a version v + 1 one.
-const MIGRATIONS: Migration[] = [];
+const MIGRATIONS: Migration[] = [
+  // 1 → 2: lists. The new built-ins' names are reserved, so the sheet's functions and variables
+  // that had them are dropped. Results holding such a function fail when restored.
+  (state) => {
+    const reserved = ['list', 'range', 'len', 'at', 'map'];
+    return {
+      ...state,
+      functions: state.functions?.filter((source) => !reserved.includes(source.slice(0, source.indexOf('(')).trim())),
+      variables: state.variables?.filter(({ name }) => !reserved.includes(name)),
+    };
+  },
+];
 
 if (MIGRATIONS.length !== LANGUAGE_VERSION - 1) {
   const expected = LANGUAGE_VERSION - 1;

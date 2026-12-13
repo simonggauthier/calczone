@@ -1,5 +1,5 @@
 import { LANGUAGE_VERSION } from './language';
-import type { InterpreterState, LogLevel, SavedResult, SavedVariable } from './messages';
+import type { InterpreterState, LogLevel, SavedResult, SavedValue, SavedVariable } from './messages';
 
 // The autosaved session: every open sheet, restored on launch as it was left. Stored by the
 // main process as JSON (window.session); the shape is ours.
@@ -143,10 +143,15 @@ function isOutputLine(data: unknown): data is OutputLine {
 
 function isSavedResult(data: unknown): data is SavedResult {
   if (!isObject(data) || !isCount(data.label) || data.label === 0) return false;
-  if (data.ok === true) return data.value === null || isString(data.value);
+  if (data.ok === true) return data.value === null || isSavedValue(data.value);
   return data.ok === false && isString(data.error);
 }
 
 function isSavedVariable(data: unknown): data is SavedVariable {
-  return isObject(data) && isString(data.name) && isString(data.value);
+  return isObject(data) && isString(data.name) && isSavedValue(data.value);
+}
+
+// A value as the console shows it, or a list of them.
+function isSavedValue(data: unknown): data is SavedValue {
+  return isString(data) || (isObject(data) && isArrayOf(data.list, isSavedValue));
 }
