@@ -78,6 +78,11 @@ describe('dialog, not connected', () => {
     expect(texts('button')).toEqual(['Connect', 'Close']);
   });
 
+  it('offers the default server (src/shared/defaults.json), and focuses the pairing code', () => {
+    expect(value('Server')).toBe('https://gauthier.app/calczone');
+    expect(document.activeElement).toBe(ui.dialog.querySelectorAll('input')[1]);
+  });
+
   it('connects with what was typed, then forgets the used code', async () => {
     fill('Server', 'http://localhost:8080');
     fill('Pairing code', 'ABCDE-FGHJK');

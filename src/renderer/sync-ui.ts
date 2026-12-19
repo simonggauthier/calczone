@@ -1,4 +1,5 @@
 import type { PairingCodeInfo, SyncApi, SyncStatus } from '../shared/api';
+import defaults from '../shared/defaults.json';
 
 // What the indicator says for each state; hidden while sync is off.
 const LABELS: Record<SyncStatus['state'], string> = {
@@ -65,6 +66,7 @@ export class SyncUi {
   // `bar`: where the indicator goes (the header, after the tabs).
   constructor(api: SyncApi, bar: HTMLElement) {
     this.api = api;
+    this.server.input.value = defaults.syncServer;
     this.indicator.type = 'button';
     this.indicator.hidden = true;
     this.indicator.addEventListener('click', () => this.open());
@@ -81,7 +83,9 @@ export class SyncUi {
     this.pairingCode = undefined;
     this.render();
     if (!this.dialog.open) this.dialog.showModal();
-    this.dialog.querySelector('input')?.focus();
+    // The first field left to fill: the pairing code, when the server is the default.
+    const inputs = [...this.dialog.querySelectorAll('input')];
+    (inputs.find((input) => input.value === '') ?? inputs[0])?.focus();
   }
 
   private show(status: SyncStatus): void {

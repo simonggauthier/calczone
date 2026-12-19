@@ -73,6 +73,7 @@ src/main/main.ts                 main process (window, menu, lifecycle, IPC); no
   sync/api-client.ts             SyncClient: signed requests to the backend's API; checkServerUrl
   sync/device-key.ts             DeviceKey: this device's ECDSA P-256 key, encrypted at rest (safeStorage)
 src/preload/preload.ts           contextBridge API; types in src/shared/api.ts, declared in renderer/global.d.ts
+src/shared/defaults.json         app defaults: syncServer, the server the Sync dialog offers
 src/renderer/                    bundled by Vite (vite.config.mts), one class per file
   renderer.ts                    entry: restores the session, TabStrip + window shortcuts (Ctrl+T/W/Tab)
   session.ts                     session types, parseSession (shape check), SessionAutosave
