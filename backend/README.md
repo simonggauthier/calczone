@@ -44,8 +44,8 @@ outside what's served. The app refuses plain `http` for anything but localhost.
 `main` that changes it (and from Actions > Deploy the backend > Run workflow). `data/`, `tests/`
 and this README are never sent, and nothing is deleted on the server: the database is never
 touched, and a file removed from the repo stays there, unused (delete it by hand if you like).
-The password goes only to a server whose key is in `SFTP_KNOWN_HOSTS`. It's for an Apache (or
-LiteSpeed) host that serves `.htaccess` files, with PHP 8.1+, `pdo_sqlite` and `openssl`:
+The server's key isn't checked (`sftp:auto-confirm`), as in the city project's deploy. It's for
+an Apache (or LiteSpeed) host that serves `.htaccess` files, with PHP 8.1+, `pdo_sqlite` and `openssl`:
 
 - The whole `backend/` folder lands in `calczone/` in the account's home folder (or the folder in
   `FTP_SERVER_DIR`), which the site serves as `/calczone`, and
@@ -66,9 +66,6 @@ Setup, once:
 2. In the GitHub repository, Settings > Secrets and variables > Actions:
    - Secrets: `FTP_SERVER` (the SFTP host, like `ssh.example.com`: no `sftp://`, no port),
      `FTP_USERNAME`, `FTP_PASSWORD`, `CALCZONE_ADMIN_TOKEN` (the token).
-   - Variable `SFTP_KNOWN_HOSTS`: the server's host keys, the whole output of
-     `ssh-keyscan -p 22 ssh.example.com` (Git Bash has it). Check one against the fingerprint
-     your host publishes, if it does (`ssh-keygen -lf <file with the output>`).
    - Variables, optional: `FTP_SERVER_DIR`, the folder to deploy to from the account's home,
      ending in `/` (`calczone/` by default; `public_html/calczone/` if the site's folder is
      below it), `FTP_PORT` (22), `CALCZONE_DB`.

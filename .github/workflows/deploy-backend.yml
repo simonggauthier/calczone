@@ -2,10 +2,9 @@
 # or by hand (Actions > Deploy the backend > Run workflow). Setup: backend/README.md, "Deploy".
 #
 # Secrets: FTP_SERVER (the host), FTP_USERNAME, FTP_PASSWORD, CALCZONE_ADMIN_TOKEN.
-# Variables: SFTP_KNOWN_HOSTS (the server's host keys, from ssh-keyscan), and optionally
-# FTP_SERVER_DIR (the folder to deploy to, from the account's home, ending in /; calczone/ by
-# default), FTP_PORT (22) and CALCZONE_DB (the database file's path on the server, outside the site;
-# default data/ in the deployed folder).
+# Variables, all optional: FTP_SERVER_DIR (the folder to deploy to, from the account's home,
+# ending in /; calczone/ by default), FTP_PORT (22) and CALCZONE_DB (the database file's path on
+# the server, outside the site; default data/ in the deployed folder).
 name: Deploy the backend
 
 on:
@@ -54,30 +53,19 @@ jobs:
             echo '];'
           } > backend/config.local.php
 
-      # Only the server whose key is in SFTP_KNOWN_HOSTS gets the password. Files are sent, never
-      # deleted on the server: data/ (the database) is safe, and a file gone from the repo stays
-      # there, unused.
-      - name: Upload by SFTP
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      # Upload over SFTP, as the city project does. Never deletes remote files: data/ (the
+      # database) is safe, and a file gone from the repo stays there, unused.
+      - name: Upload
         env:
-          SFTP_HOST: ${{ secrets.FTP_SERVER }}
+          HOST: ${{ secrets.FTP_SERVER }}
           SFTP_USER: ${{ secrets.FTP_USERNAME }}
           LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-          SFTP_PORT: ${{ vars.FTP_PORT || 22 }}
-          KNOWN_HOSTS: ${{ vars.SFTP_KNOWN_HOSTS }}
+          PORT: ${{ vars.FTP_PORT || '22' }}
         run: |
-          fail() { echo "::error::$1"; exit 1; }
-          [ -n "$SFTP_HOST" ] && [ -n "$SFTP_USER" ] && [ -n "$LFTP_PASSWORD" ] || fail "The FTP_SERVER, FTP_USERNAME and FTP_PASSWORD secrets must be set"
-          [ -n "$KNOWN_HOSTS" ] || fail "The SFTP_KNOWN_HOSTS variable must be set: the output of ssh-keyscan -p <port> <host>"
-          mkdir -p ~/.ssh
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq lftp > /dev/null
-          lftp <<EOF
-          set cmd:fail-exit yes
-          set net:max-retries 3
-          set net:reconnect-interval-base 5
-          set sftp:auto-confirm no
-          set sftp:connect-program "ssh -a -x -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
-          open --user "$SFTP_USER" --env-password "sftp://$SFTP_HOST:$SFTP_PORT"
-          mirror --reverse --verbose --no-perms --exclude '^data/' --exclude '^tests/' --exclude '^README\.md$' --exclude '(^|/)\.git' backend/ "$SERVER_DIR"
-          EOF
+          lftp -p "$PORT" -u "$SFTP_USER" --env-password "sftp://$HOST" -e "
+            set sftp:auto-confirm yes;
+            set net:max-retries 2;
+            mirror -R --verbose --parallel=4 -x '^data/' -x '^tests/' -x '^README\.md$' -x '(^|/)\.git' backend/ $SERVER_DIR;
+            bye"
