@@ -224,6 +224,12 @@ describe('admin API', () => {
     expect(await call('POST', 'users/Simon.G/pairing-codes')).toMatchObject({ status: 201, body: { newUser: false } });
   });
 
+  it("gives the app's client a code (pair())", async () => {
+    const { code } = await new SyncClient(admin.url).adminPairingCode('from-the-app', token);
+    await expect(new SyncClient(admin.url).register(code, DeviceKey.generate().publicKeyPem, 'laptop')).resolves.toBeTruthy();
+    expect((await rejection(new SyncClient(admin.url).adminPairingCode('from-the-app', 'wrong'))).status).toBe(401);
+  });
+
   it('lists and revokes devices', async () => {
     const key = DeviceKey.generate();
     const { body } = await call('POST', 'users/lister/pairing-codes');

@@ -17,7 +17,10 @@ import { ApiError, checkServerUrl, OfflineError, SyncClient, type Credentials, t
 import { DeviceKey, type Encryption } from './device-key';
 
 // What SessionSync needs of the server: SyncClient's requests.
-export type SyncServer = Pick<SyncClient, 'register' | 'createPairingCode' | 'revokeSelf' | 'getSession' | 'putSession'>;
+export type SyncServer = Pick<SyncClient, 'register' | 'adminPairingCode' | 'createPairingCode' | 'revokeSelf' | 'getSession' | 'putSession'>;
+
+// A pairing code as shown (XXXXX-XXXXX), or typed without its dash.
+const PAIRING_CODE = /^[A-Za-z0-9]{5}-?[A-Za-z0-9]{5}$/;
 
 interface SyncSettings {
   server: string;
@@ -233,6 +236,15 @@ export class SessionSync {
     this.adopting = true;
     this.setStatus({ state: 'synced', lastSyncedAt: Date.now(), notice });
     return { reload: true };
+  }
+
+  // connect() with a pairing code, or with the server's admin token (anything else): a code for
+  // `user` (created if needed) is asked of the admin API first.
+  async pair(serverText: string, user: string, secret: string, deviceName: string): Promise<{ reload: boolean }> {
+    if (this.settings) throw new Error('Already connected: disconnect first');
+    const trimmed = secret.trim();
+    const code = PAIRING_CODE.test(trimmed) ? trimmed : (await this.connectTo(checkServerUrl(serverText)).adminPairingCode(user, trimmed)).code;
+    return this.connect(serverText, code, deviceName);
   }
 
   // A code for another device of this user to connect with.

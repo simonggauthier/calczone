@@ -20,6 +20,7 @@ const interpreter = new Interpreter({
   title: (title) => post({ type: 'title', title }),
   clear: () => post({ type: 'clear' }),
   exit: () => post({ type: 'exit' }),
+  pair: (secret) => post({ type: 'pair', secret }),
 });
 post({ type: 'globals', globals: interpreter.completions() });
 

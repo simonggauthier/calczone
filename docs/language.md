@@ -53,6 +53,18 @@ Built-ins on numbers, which follow the floats as the operators do (`sqrt(-1)` is
 - `pi()` and `e()` are calls, not constants: a built-in's name alone is the function (`pi` is
   `<built-in function pi>`), as `true()`/`false()` will be (journal #70).
 
+## The app
+
+- `title(text)` renames the sheet's tab (`""` restores its default name), `clear()` clears the
+  sheet as Ctrl+L does, `exit()` quits.
+- `pair(secret)` connects this device to the sync server in `src/shared/defaults.json`
+  (`syncServer`), named after the computer, with a pairing code from another device
+  (`XXXXX-XXXXX`) or the server's admin token (anything else: a code for `syncUser` is asked of
+  the admin API first). It has no value; the app does it after the entry, then logs `Connected to
+  ...` or a `Pairing failed: ...` notice. The secret is masked (`pair("…")`) in the entry and the
+  input history before they're saved, since the session is synced. Less than 10 characters is an
+  `Error`. Language version 6, whose migration drops the functions and variables named `pair`.
+
 ## Function values
 
 A built-in named without parentheses (`title`) is a function value, its `SheetGlobal` object, shown
@@ -163,7 +175,7 @@ Never name one `l<n>`.
 - `call(args, context)`: `context.descriptions` names the arguments in errors;
   `context.call(fn, name, args, descriptions)` calls a function value with the sheet's checks
   (`map`).
-- A built-in that acts on the app (`title`, `clear`, `exit`) asks `context.host`, a `SheetHost`:
+- A built-in that acts on the app (`title`, `clear`, `exit`, `pair`) asks `context.host`, a `SheetHost`:
   the language can't reach the UI itself. Add the request to `SheetHost`, then to the worker's host
   in `eval-worker.ts` (it posts a message), `messages.ts`, `SheetEvaluatorHandlers` and
   `SheetConsole`. `TestSheet` records host requests in `requests`.

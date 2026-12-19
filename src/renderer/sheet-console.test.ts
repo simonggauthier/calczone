@@ -4,7 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { TabStrip } from './tabs';
-import { highlights, resetPage, sheet, type ConsoleDriver } from './test-ui';
+import { FakeSync, highlights, resetPage, sheet, type ConsoleDriver } from './test-ui';
 import { InProcessWorker } from './test-worker';
 
 let console_: ConsoleDriver;
@@ -337,6 +337,32 @@ describe('built-ins that reach the UI', () => {
     console_.enter('title("")');
     await console_.waitForLines(4);
     expect(document.querySelector('.tab.active .tab-title')!.textContent).toBe('Sheet 1');
+  });
+
+  describe('pair()', () => {
+    let sync: FakeSync;
+    const token = 'a-long-admin-token-0123456789';
+
+    beforeEach(() => {
+      sync = new FakeSync();
+      window.sync = sync;
+    });
+
+    it('connects to the default server, masking the secret in the entry and the history', async () => {
+      console_.enter(`pair("${token}")`);
+      await vi.waitFor(() => expect(console_.lines()).toContain('Connected to https://gauthier.app/calczone.'));
+      expect(sync.pair).toHaveBeenCalledWith('https://gauthier.app/calczone', 'simon', token);
+      expect(console_.lines()[0]).toBe('pair("…")');
+      console_.press('ArrowUp');
+      expect(console_.input.value).toBe('pair("…")');
+      expect(console_.root.textContent).not.toContain(token);
+    });
+
+    it('says why pairing failed', async () => {
+      sync.pair.mockRejectedValueOnce(new Error("Error invoking remote method 'sync:pair': Error: Already connected: disconnect first"));
+      console_.enter(`pair("${token}")`);
+      await vi.waitFor(() => expect(console_.lines()).toContain('Pairing failed: Already connected: disconnect first'));
+    });
   });
 
   it('exit() quits the app', async () => {

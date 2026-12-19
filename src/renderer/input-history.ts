@@ -15,6 +15,11 @@ export class InputHistory {
     return [...this.entries];
   }
 
+  // Replaces `secret` with `mask` in every entry (pair()'s secret).
+  redact(secret: string, mask: string): void {
+    for (const [i, entry] of this.entries.entries()) this.entries[i] = entry.replaceAll(secret, mask);
+  }
+
   push(code: string): void {
     if (this.entries.at(-1) !== code) this.entries.push(code);
     this.position = this.entries.length;

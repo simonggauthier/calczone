@@ -14,6 +14,8 @@ export interface SheetEvaluatorHandlers {
   // The sheet called clear().
   onClear(): void;
   onExit(): void;
+  // The sheet called pair(secret).
+  onPair(secret: string): void;
   onRunningChange(running: boolean): void;
   // The worker's state changed (see snapshot()).
   onStateChange(): void;
@@ -128,6 +130,9 @@ export class SheetEvaluator {
         break;
       case 'exit':
         this.handlers.onExit();
+        break;
+      case 'pair':
+        this.handlers.onPair(message.secret);
         break;
     }
   }

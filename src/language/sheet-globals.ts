@@ -29,10 +29,12 @@ export interface SheetHost {
   clear(): void;
   // Quit the app (exit()).
   exit(): void;
+  // Connect this device to the sync server with a pairing code or the admin token (pair()).
+  pair(secret: string): void;
 }
 
 // A host that ignores every request: for an interpreter on its own.
-export const NO_HOST: SheetHost = { title() {}, clear() {}, exit() {} };
+export const NO_HOST: SheetHost = { title() {}, clear() {}, exit() {}, pair() {} };
 
 // What a built-in gets from the Interpreter besides its arguments.
 export interface CallContext {
@@ -266,6 +268,21 @@ const sheetGlobals: SheetGlobal[] = [
     returns: 'void',
     call: (_, { host }) => {
       host.exit();
+      return undefined;
+    },
+  },
+  // Connects this device to the sync server (the app's default one) with a pairing code from
+  // another device (XXXXX-XXXXX) or the server's admin token. The app does it after the entry:
+  // a notice says how it went, and the secret is masked in the entry and the input history.
+  {
+    name: 'pair',
+    params: ['secret'],
+    returns: 'void',
+    takes: 'string',
+    call: ([secret], { host }) => {
+      const trimmed = secret.trim();
+      if (trimmed.length < 10) throw new Error('pair() takes a pairing code (XXXXX-XXXXX) or the admin token');
+      host.pair(trimmed);
       return undefined;
     },
   },

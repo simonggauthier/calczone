@@ -35,7 +35,8 @@ declared types from phase 3, strings, `title()` and lists from phase 4, autosave
 - `+ - * / %` and parentheses. Unary minus binds tighter than any of them.
 - `l<n>` references to earlier results. Referencing a failed entry throws `l3 failed: ...`.
 - Calls to built-ins: `sum`, `avg`, `clear`, `exit`; later `s`/`n` (number to string and back)
-  and `title` with strings. Autocomplete suggests them.
+  and `title` with strings, and `pair(secret)` to connect to the sync server (language version 6,
+  journal #84). Autocomplete suggests them.
 - **Math built-ins (done):** `abs`, `sqrt`, `round(x, digits?)`, `floor`, `ceil`, `trunc`,
   `sign`, `min`, `max`, `pow`, `exp`, `ln`, `log(x, base?)` (base 10), trig in radians (`sin` ...
   `atan2`) with `deg`/`rad` to convert, and `pi()`, `e()`: calls, not constants, since a
@@ -146,7 +147,7 @@ declared types from phase 3, strings, `title()` and lists from phase 4, autosave
   as the console shows them (built-in function values by name), lists item by item. Variables (phase 2, values
   formatted the same way) and user functions as source (phase 3) go into `InterpreterState`.
 - **Language versioning (done):** each saved `InterpreterState` records the `language` version it
-  was written in (`LANGUAGE_VERSION`, currently 5, since `^` became `pow`;
+  was written in (`LANGUAGE_VERSION`, currently 6, since `pair` became a built-in;
   absent in older saves, which are 1). On
   restore, the worker runs migrations from that version up to the current one. A session from
   a newer version can't be read: it's set aside as `session-unreadable-<time>.json`, as a corrupt

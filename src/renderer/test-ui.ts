@@ -127,6 +127,7 @@ export class FakeSync implements SyncApi {
 
   status = vi.fn(async () => this.current);
   connect = vi.fn(async (_server: string, _code: string, _deviceName: string) => {});
+  pair = vi.fn(async (_server: string, _user: string, _secret: string) => {});
   createPairingCode = vi.fn(async () => ({ code: 'ABCDE-FGHJK', expiresAt: Date.UTC(2026, 0, 1, 12, 30) }));
   disconnect = vi.fn(async () => {});
 

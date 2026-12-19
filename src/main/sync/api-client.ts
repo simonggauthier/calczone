@@ -96,6 +96,13 @@ export class SyncClient {
     return (await this.request('POST', 'pairing-codes', undefined)).body as PairingCode;
   }
 
+  // A pairing code for `user` (created if needed), from the admin API: needs no credentials, but
+  // the server's admin token.
+  async adminPairingCode(user: string, adminToken: string): Promise<PairingCode> {
+    const route = `admin/users/${encodeURIComponent(user)}/pairing-codes`;
+    return (await this.request('POST', route, undefined, false, [], undefined, { 'X-Calczone-Admin-Token': adminToken })).body as PairingCode;
+  }
+
   async revokeSelf(): Promise<void> {
     await this.request('DELETE', 'devices/self', undefined);
   }
@@ -124,10 +131,11 @@ export class SyncClient {
     signed = true,
     expected: number[] = [],
     timeoutMs = 10_000,
+    extraHeaders: Record<string, string> = {},
   ): Promise<{ status: number; body: unknown }> {
     const url = `${this.server}/v1/${route}`;
     const text = input === undefined ? '' : JSON.stringify(input);
-    const headers: Record<string, string> = input === undefined ? {} : { 'Content-Type': 'application/json' };
+    const headers: Record<string, string> = { ...extraHeaders, ...(input === undefined ? {} : { 'Content-Type': 'application/json' }) };
     if (signed) {
       if (!this.credentials) throw new Error('Not connected to a sync server');
       Object.assign(headers, signatureHeaders(this.credentials, method, new URL(url).pathname, text));

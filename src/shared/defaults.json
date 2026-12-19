@@ -1,3 +1,4 @@
 {
-  "syncServer": "https://gauthier.app/calczone"
+  "syncServer": "https://gauthier.app/calczone",
+  "syncUser": "simon"
 }

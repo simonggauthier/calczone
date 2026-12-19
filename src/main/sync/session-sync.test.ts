@@ -33,6 +33,12 @@ class FakeServer implements SyncServer {
     return `device-${++this.devices}`;
   }
 
+  async adminPairingCode(_user: string, adminToken: string): Promise<{ code: string; expiresAt: number }> {
+    this.check();
+    if (adminToken !== 'the-admin-token') throw new ApiError(401, 'a wrong or missing admin token');
+    return { code: 'GOOD1-CODE2', expiresAt: 1 };
+  }
+
   async createPairingCode(): Promise<{ code: string; expiresAt: number }> {
     this.check();
     return { code: 'NEXT1-CODE2', expiresAt: 1 };
@@ -178,6 +184,20 @@ describe('connecting', () => {
     save(sync, '{"from":"desktop","v":2}');
     await advance();
     expect(server.session).toMatchObject({ revision: 2, session: '{"from":"desktop","v":2}' });
+  });
+
+  it('pairs with a pairing code, or with the admin token by asking the admin API for one', async () => {
+    store.write('{"v":1}');
+    const byCode = newSync();
+    expect(await byCode.pair('http://localhost:8080', 'simon', ' GOOD1-CODE2 ', 'laptop')).toEqual({ reload: false });
+    expect(byCode.status()).toMatchObject({ server: 'http://localhost:8080', deviceName: 'laptop' });
+    await expect(byCode.pair('http://localhost:8080', 'simon', 'the-admin-token', 'laptop')).rejects.toThrow('Already connected: disconnect first');
+
+    fs.rmSync(path.join(folder, 'sync.json'));
+    const byToken = newSync();
+    await expect(byToken.pair('http://localhost:8080', 'simon', 'not-the-admin-token', 'desktop')).rejects.toThrow('a wrong or missing admin token');
+    expect(await byToken.pair('http://localhost:8080', 'simon', 'the-admin-token', 'desktop')).toEqual({ reload: true });
+    expect(byToken.status()).toMatchObject({ state: 'synced', deviceName: 'desktop' });
   });
 
   it('keeps no copy when this session is the same as the server one', async () => {

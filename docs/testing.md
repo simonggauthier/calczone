@@ -14,7 +14,7 @@ renderer's DOM-free parts (`parseSession`, `parseJournal`, which also checks the
 - The language (`src/language/`): `interpreter.test.ts`, tables of entries and what the console
   shows, via `TestSheet` in `test-sheet.ts`; `session-state.test.ts` for snapshot, restore and
   migrations. Add cases with every language change.
-- What built-ins ask of the app (`title`, `clear`, `exit`) is in a `TestSheet`'s `requests`
+- What built-ins ask of the app (`title`, `clear`, `exit`, `pair`) is in a `TestSheet`'s `requests`
   (`[['title', 'My budget']]`).
 - The worker: `eval-worker.test.ts` stubs `postMessage` and `addEventListener` and checks the
   messages it posts, the host's included.

@@ -48,6 +48,9 @@ export interface SyncApi {
   // Registers this device with a pairing code. When the server already has a session, main keeps
   // this one aside and reloads the window with the server's.
   connect: (server: string, code: string, deviceName: string) => Promise<void>;
+  // connect(), named after the computer, with a pairing code or, when `secret` isn't one, the
+  // server's admin token: a code for `user` (created if needed) from the admin API first.
+  pair: (server: string, user: string, secret: string) => Promise<void>;
   // A code for another device to join with.
   createPairingCode: () => Promise<PairingCodeInfo>;
   // Revokes this device on the server (if reachable) and forgets it here.

@@ -4,6 +4,8 @@ import { highlightedNodes } from './highlight';
 import { InputHistory } from './input-history';
 import type { ConsoleState } from './session';
 import { SheetEvaluator } from './sheet-evaluator';
+import { errorText } from './sync-ui';
+import defaults from '../shared/defaults.json';
 
 // One sheet's console: the output log above an input where the user types entries.
 // Connects the parts: entries go to the SheetEvaluator, what it reports goes to the
@@ -66,6 +68,7 @@ export class SheetConsole {
         onTitle: actions.setTitle,
         onClear: () => this.clear(),
         onExit: () => void window.app.quit(),
+        onPair: (secret) => void this.pair(secret),
         onRunningChange: (running) => this.showRunning(running),
         onStateChange: this.onChange,
       },
@@ -97,6 +100,21 @@ export class SheetConsole {
     });
 
     this.showRunning(false);
+  }
+
+  // pair(): connects to the default sync server, then says how it went. The secret (an admin
+  // token is long-lived) is masked first in the entry and the history, which are saved and synced.
+  private async pair(secret: string): Promise<void> {
+    this.output.redact(secret, '…');
+    this.history.redact(secret, '…');
+    this.onChange();
+    try {
+      await window.sync.pair(defaults.syncServer, defaults.syncUser, secret);
+      this.output.appendLog('info', `Connected to ${defaults.syncServer}.`);
+    } catch (error) {
+      this.output.appendNotice(`Pairing failed: ${errorText(error)}`);
+    }
+    this.onChange();
   }
 
   focus(): void {

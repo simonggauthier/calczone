@@ -110,6 +110,15 @@ app.whenReady().then(() => {
       if (reload) BrowserWindow.fromWebContents(event.sender)?.reload();
     }),
   );
+  ipcMain.handle('sync:pair', (event, server: unknown, user: unknown, secret: unknown) =>
+    forPage(async () => {
+      if (typeof server !== 'string' || typeof user !== 'string' || typeof secret !== 'string') {
+        throw new TypeError('pair takes three strings');
+      }
+      const { reload } = await sync.pair(server, user, secret, os.hostname());
+      if (reload) BrowserWindow.fromWebContents(event.sender)?.reload();
+    }),
+  );
   ipcMain.handle('sync:pairing-code', () => forPage(() => sync.createPairingCode()));
   ipcMain.handle('sync:disconnect', () => forPage(() => sync.disconnect()));
 

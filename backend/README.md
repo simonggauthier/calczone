@@ -92,7 +92,8 @@ token in `X-Calczone-Admin-Token`; the server compares its SHA-256 with `adminTo
 | `GET /v1/admin/users/<name>/devices` | `200 {devices: [{id, name, createdAt, lastSeenAt, revokedAt}]}`; `404` no such user |
 | `DELETE /v1/admin/devices/<id>` | `204`: the device is revoked; `404` no such active device |
 
-A wrong or missing token is a `401`. For example:
+A wrong or missing token is a `401`. In calczone, `pair("<admin token>")` in a sheet gets a code
+this way and connects with it (`docs/language.md`, "The app"). By hand:
 
 ```sh
 curl -X POST -H "X-Calczone-Admin-Token: $TOKEN" https://example.com/calczone/v1/admin/users/simon/pairing-codes

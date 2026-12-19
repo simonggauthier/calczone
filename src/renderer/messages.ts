@@ -29,4 +29,6 @@ export type EvalWorkerMessage =
   // Sheet called clear(): clear the sheet, as Ctrl+L does.
   | { type: 'clear' }
   // Sheet called exit(): quit the app.
-  | { type: 'exit' };
+  | { type: 'exit' }
+  // Sheet called pair(): connect to the sync server with this pairing code or admin token.
+  | { type: 'pair'; secret: string };

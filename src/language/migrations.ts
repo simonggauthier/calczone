@@ -52,6 +52,17 @@ const MIGRATIONS: Migration[] = [
       variables: state.variables?.filter(({ name, value }) => !reserved.includes(name) && !holdsUserFunction(value, dropped)),
     };
   },
+  // 5 → 6: pair(), so a function or variable named `pair` is dropped, with the results and
+  // variables holding such a function.
+  (state) => {
+    const named = (source: string) => source.slice(0, source.indexOf('(')).trim() === 'pair';
+    return {
+      ...state,
+      results: state.results.filter((result) => !result.ok || result.value === null || !holdsUserFunction(result.value, named)),
+      functions: state.functions?.filter((source) => !named(source)),
+      variables: state.variables?.filter(({ name, value }) => name !== 'pair' && !holdsUserFunction(value, named)),
+    };
+  },
 ];
 
 // Whether a saved value is a user function whose source `matches` (any, by default), or a list

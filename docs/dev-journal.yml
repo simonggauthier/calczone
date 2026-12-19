@@ -127,6 +127,16 @@
         done items (their tasks with them) and done tasks. It's on at every launch, not
         remembered (the journal isn't part of the session). The done count beside an item's
         tasks stays, and a section with every item done says "All done." while hiding.
+    - id: 84
+      title: pair(secret), connecting to the sync server from a sheet
+      done: true
+      notes: >
+        From Simon, instead of a dialog for the admin API: one argument. A pairing code from
+        another device (XXXXX-XXXXX) or the server's admin token, with which main first asks the
+        admin API for a code for `syncUser`. The server and user are in src/shared/defaults.json
+        (gauthier.app, simon); the device is named after the computer. The secret is masked in
+        the entry and the history, which are saved and synced; the outcome is logged after the
+        entry. Language version 6 (`pair` is reserved).
     - id: 81
       title: A menu item to load the session from the server now
       notes: >

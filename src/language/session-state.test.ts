@@ -213,6 +213,30 @@ describe('migrations', () => {
     expect(copy.run('c')).toBe('<built-in function avg>');
   });
 
+  it('5 → 6 drops the functions and variables named pair', () => {
+    const pairFunction = '<user function pair(x: number) -> list = list(x, x)>';
+    const state = migrate({
+      language: 5,
+      results: [
+        { label: 1, ok: true, value: pairFunction },
+        { label: 2, ok: true, value: '"pair"' },
+      ],
+      functions: ['pair(x: number) -> list = list(x, x)', 'pairs(x: number) -> number = x'],
+      variables: [
+        { name: 'pair', value: '2' },
+        { name: 'p', value: { list: [pairFunction] } },
+        { name: 'q', value: '3' },
+      ],
+    }, 6);
+    expect(state).toEqual({
+      language: 6,
+      results: [{ label: 2, ok: true, value: '"pair"' }],
+      functions: ['pairs(x: number) -> number = x'],
+      variables: [{ name: 'q', value: '3' }],
+    });
+    expect(restored(state).run('pairs(q)')).toBe('3');
+  });
+
   it('4 → 5 drops what uses ^ or has a math built-in\'s name', () => {
     const cube = '<user function cube(x: number) -> number = x^3>';
     const state = migrate({

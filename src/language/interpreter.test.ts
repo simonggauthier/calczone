@@ -202,6 +202,19 @@ describe('built-ins', () => {
     expect(sheet.requests).toEqual([['clear'], ['exit']]);
   });
 
+  it('pair() asks the host with the trimmed secret and has no value', () => {
+    const sheet = new TestSheet();
+    expect(sheet.run('pair(" abcde-fghjk ")')).toBe('undefined');
+    expect(sheet.requests).toEqual([['pair', 'abcde-fghjk']]);
+  });
+
+  it('pair() refuses what is too short to be a code or a token, and a number', () => {
+    const sheet = new TestSheet();
+    expect(sheet.run('pair("abc")')).toBe('Error: pair() takes a pairing code (XXXXX-XXXXX) or the admin token');
+    expect(sheet.run('pair(12345678901)')).toBe('TypeError: 12345678901 is a number, not a string');
+    expect(sheet.requests).toEqual([]);
+  });
+
   it('a call with no value is not an operand', () => {
     expect(run('1 + exit()')).toBe('TypeError: exit() has no value');
     expect(run('sum(clear())')).toBe('TypeError: clear() has no value');

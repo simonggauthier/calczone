@@ -39,6 +39,14 @@ export class ConsoleOutput {
     this.element.replaceChildren();
   }
 
+  // Replaces `secret` with `mask` in the entries shown (pair()'s secret).
+  redact(secret: string, mask: string): void {
+    this.lines = this.lines.map((line) => (line.kind === 'entry' && line.text.includes(secret) ? { ...line, text: line.text.replaceAll(secret, mask) } : line));
+    const scrollTop = this.element.scrollTop;
+    this.element.replaceChildren(...this.lines.map(render));
+    this.element.scrollTop = scrollTop;
+  }
+
   snapshot(): OutputLine[] {
     return [...this.lines];
   }

@@ -5,12 +5,13 @@ import { format, formatError } from './format';
 import { Interpreter } from './interpreter';
 import type { SheetHost } from './sheet-globals';
 
-// A request a built-in made of the host: `['title', 'My budget']`, `['clear']`, `['exit']`.
-export type HostRequest = ['title', string] | ['clear'] | ['exit'];
+// A request a built-in made of the host: `['title', 'My budget']`, `['clear']`, `['exit']`,
+// `['pair', 'ABCDE-FGHJK']`.
+export type HostRequest = ['title', string] | ['clear'] | ['exit'] | ['pair', string];
 
 export class TestSheet {
   readonly interpreter: Interpreter;
-  // What title(), clear() and exit() asked of the app, in order. Only for an interpreter the
+  // What title(), clear(), exit() and pair() asked of the app, in order. Only for an interpreter the
   // sheet made.
   readonly requests: HostRequest[] = [];
   private label: number;
@@ -21,6 +22,7 @@ export class TestSheet {
       title: (title) => this.requests.push(['title', title]),
       clear: () => this.requests.push(['clear']),
       exit: () => this.requests.push(['exit']),
+      pair: (secret) => this.requests.push(['pair', secret]),
     };
     this.interpreter = interpreter ?? new Interpreter(host);
     this.label = label;
