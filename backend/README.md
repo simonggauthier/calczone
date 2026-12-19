@@ -38,21 +38,24 @@ Apache, `public/.htaccess` sends every request to `index.php`; elsewhere, route 
 The database must be writable by PHP, with its folder (SQLite writes a journal next to it), and
 outside what's served. The app refuses plain `http` for anything but localhost.
 
-### A shared host, by FTP, from GitHub
+### A shared host, by SFTP, from GitHub
 
-`.github/workflows/deploy-backend.yml` uploads `backend/` by FTP on each push to `main` that
-changes it (and from Actions > Deploy the backend > Run workflow). Only changed files are sent;
-`data/`, `tests/` and this README never are. It's for an Apache (or LiteSpeed) host that serves
-`.htaccess` files, with PHP 8.1+, `pdo_sqlite` and `openssl`:
+`.github/workflows/deploy-backend.yml` uploads `backend/` by SFTP (with `lftp`) on each push to
+`main` that changes it (and from Actions > Deploy the backend > Run workflow). `data/`, `tests/`
+and this README are never sent, and nothing is deleted on the server: the database is never
+touched, and a file removed from the repo stays there, unused (delete it by hand if you like).
+The password goes only to a server whose key is in `SFTP_KNOWN_HOSTS`. It's for an Apache (or
+LiteSpeed) host that serves `.htaccess` files, with PHP 8.1+, `pdo_sqlite` and `openssl`:
 
-- The whole `backend/` folder lands in `calczone/` at the FTP account's root (or the folder in
+- The whole `backend/` folder lands in `calczone/` in the account's home folder (or the folder in
   `FTP_SERVER_DIR`), which the site serves as `/calczone`, and
   `backend/.htaccess` sends every request to `public/index.php`: `src/`, `bin/`, `data/` and the
   settings can't be downloaded. The server URL is `https://example.com/calczone`.
-- Without a shell, the admin CLI can't run there: the admin API below does what it does, with an
-  admin token. The workflow uploads only the token's SHA-256, in `config.local.php`.
+- Without a shell (an SFTP-only account), the admin CLI can't run there: the admin API below
+  does what it does, with an admin token. The workflow uploads only the token's SHA-256, in
+  `config.local.php`.
 - The database is `data/calczone.sqlite` in that folder, unreachable through `.htaccess`. If your
-  FTP account reaches above the site's folder, put it there instead: set `CALCZONE_DB` to an
+  account reaches above the site's folder, put it there instead: set `CALCZONE_DB` to an
   absolute path (your host's control panel shows the home folder's, like
   `/home/<account>/calczone-data/calczone.sqlite`).
 
@@ -61,13 +64,14 @@ Setup, once:
 1. Make an admin token: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
    Keep it in your password manager.
 2. In the GitHub repository, Settings > Secrets and variables > Actions:
-   - Secrets: `FTP_SERVER` (the host, like `ftp.example.com`), `FTP_USERNAME`, `FTP_PASSWORD`,
-     `CALCZONE_ADMIN_TOKEN` (the token).
-   - Variables, all optional: `FTP_SERVER_DIR`, the folder to deploy to as the FTP account sees
-     it, ending in `/` (`calczone/` by default; `public_html/calczone/` if the account's root
-     is above the site's folder), `FTP_PROTOCOL` (`ftps` by default; `ftp` if
-     the host has no FTPS, though the password then crosses in clear; `ftps-legacy` for implicit
-     FTPS), `FTP_PORT` (21), `CALCZONE_DB`.
+   - Secrets: `FTP_SERVER` (the SFTP host, like `ssh.example.com`: no `sftp://`, no port),
+     `FTP_USERNAME`, `FTP_PASSWORD`, `CALCZONE_ADMIN_TOKEN` (the token).
+   - Variable `SFTP_KNOWN_HOSTS`: the server's host keys, the whole output of
+     `ssh-keyscan -p 22 ssh.example.com` (Git Bash has it). Check one against the fingerprint
+     your host publishes, if it does (`ssh-keygen -lf <file with the output>`).
+   - Variables, optional: `FTP_SERVER_DIR`, the folder to deploy to from the account's home,
+     ending in `/` (`calczone/` by default; `public_html/calczone/` if the site's folder is
+     below it), `FTP_PORT` (22), `CALCZONE_DB`.
 3. Run the workflow (push a change to `backend/`, or Run workflow), then check the API answers:
    `curl https://example.com/calczone/v1/` gives `{"error":"not found"}` as JSON. A `500` is
    usually PHP missing `pdo_sqlite`, or a database folder PHP can't write: the host's PHP error

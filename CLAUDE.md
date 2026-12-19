@@ -41,10 +41,10 @@ No linter. See `docs/testing.md` for how the tests work and their helpers.
 ## Layout
 
 ```
-.github/workflows/deploy-backend.yml   deploys backend/ by FTP on a push to main that changes it
+.github/workflows/deploy-backend.yml   deploys backend/ by SFTP on a push to main that changes it
 backend/                         sync server: plain PHP 8.1+, SQLite via PDO, no Composer (README.md: run, deploy, API)
   public/index.php               front controller (router script for php -S; .htaccess for Apache)
-  .htaccess                      when backend/ itself is served (FTP deploy): everything to public/index.php
+  .htaccess                      when backend/ itself is served (the SFTP deploy): everything to public/index.php
   config.php                     settings: env vars, overridden by config.local.php (gitignored; the deploy writes it)
   src/                           Api (routes, the admin API), Signature (signed requests), Devices (pairing codes), Sessions (revisions), Database (schema)
   bin/admin.php                  CLI: user:add, code, devices, device:revoke
