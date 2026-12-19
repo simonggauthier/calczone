@@ -73,6 +73,7 @@
             them, as #4's did.
     - id: 71
       title: Save sessions through a PHP API (a backend subproject)
+      done: true
       notes: >
         Priority. A backend subproject in PHP that stores sessions, so they aren't only in the
         local session.json. Requests go through main, not the sandboxed renderer, and the CSP
@@ -117,6 +118,7 @@
           done: true
         - id: 79
           title: Docs for sync and the backend
+          done: true
     - id: 1
       title: Better-looking tabs (cosmetic UI)
       done: true

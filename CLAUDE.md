@@ -1,6 +1,6 @@
 # calczone
 
-Electron + TypeScript desktop app (electron-builder). Tabbed "sheets"; each sheet is a console for calczone's own small language that prints results under the input. The language grows in phases; see `docs/language-roadmap.md`. The next features and wishes are kept in `docs/dev-journal.yml`, which the app shows in its Journal tab.
+Electron + TypeScript desktop app (electron-builder). Tabbed "sheets"; each sheet is a console for calczone's own small language that prints results under the input. The session can sync through a PHP backend subproject in `backend/` (see `backend/README.md`). The language grows in phases; see `docs/language-roadmap.md`. The next features and wishes are kept in `docs/dev-journal.yml`, which the app shows in its Journal tab.
 
 Docs: `docs/language.md` (the language as it is, how to add a built-in, language versions), `docs/testing.md` (unit, DOM and end-to-end tests, their helpers), `docs/language-roadmap.md` (the plan). Read the relevant one before changing the language or writing tests.
 
@@ -20,9 +20,11 @@ Docs: `docs/language.md` (the language as it is, how to add a built-in, language
 
 - `npm start`: clean, build, launch
 - `npm run build`: tsc for main/preload/shared, then `vite build` for the renderer (into `dist/renderer`)
-- `npm run typecheck`: all five tsconfigs (main, language, renderer, worker, e2e), no emit (tests included)
+- `npm run typecheck`: all six tsconfigs (main, language, renderer, worker, e2e, backend tests), no emit (tests included)
 - `npm test` / `npm run test:watch`: Vitest unit and DOM tests, in Node
-- `npm run test:e2e`: build, then the end-to-end smoke test of the built app (`vitest.e2e.config.mts`); opens a window for a few seconds
+- `npm run test:e2e`: build, then the end-to-end tests of the built app (`vitest.e2e.config.mts`): the smoke test, and two devices syncing through `php -S`; opens windows for a few seconds. Run it from PowerShell if Git Bash gives `failed to find the runner`
+- `npm run test:backend`: the PHP backend's API tests (`vitest.backend.config.mts`), against `php -S` on a temp database. Needs `php` (8.1+, `pdo_sqlite`, `openssl`; installed here). Not in `npm test`
+- `php -S localhost:8080 backend/public/index.php` and `php backend/bin/admin.php user:add <name>`: a local sync server and a pairing code (`backend/README.md`)
 - `npm run pack` / `npm run dist`: unpacked app / installers in `release/`
 - `npm run install-local` / `npm run uninstall-local`: pack, then copy the unpacked app to `%LOCALAPPDATA%/Programs/calczone` with a Start Menu shortcut (`scripts/install-local.mjs`, Windows only; fails while calczone runs) / remove both. The shortcut and the window title say `Calczone`; everything else (exe, folders, data) is lowercase. The user's personal copy: don't uninstall it or kill `calczone.exe` unasked.
 
@@ -33,14 +35,20 @@ No linter. See `docs/testing.md` for how the tests work and their helpers.
 - Add `interpreter.test.ts` cases with every language change, and DOM test cases with every UI change.
 - Run `npm test` before every commit (see Git).
 - DOM tests don't cover layout, CSS, main, preload or the CSP: also drive the app (below) to check a UI change.
-- Run `npm run test:e2e` after changing main, preload, the session, the CSP or the build.
+- Run `npm run test:e2e` after changing main, preload, the session, sync, the CSP or the build; `npm run test:backend` after changing `backend/` or the sync client.
 
 ## Layout
 
 ```
+backend/                         sync server: plain PHP 8.1+, SQLite via PDO, no Composer (README.md: run, deploy, API)
+  public/index.php               front controller (router script for php -S; .htaccess for Apache)
+  src/                           Api (routes), Signature (signed requests), Devices (pairing codes), Sessions (revisions), Database (schema)
+  bin/admin.php                  CLI: user:add, code, devices, device:revoke
+  tests/                         API tests (npm run test:backend), php-server.ts (starts php -S, also for e2e)
 docs/                            language reference, roadmap, testing guide, dev journal
 e2e/                             end-to-end tests of the built app (own tsconfig; vitest.e2e.config.mts)
   smoke.e2e.ts                   launch, enter, exit(), relaunch, restored
+  sync.e2e.ts                    two apps syncing through the PHP backend
   app-driver.ts                  App: launches Electron on a temp user data folder, drives the page over CDP
 src/language/                    the sheet language, bundled into the worker (own tsconfig: ES only, no DOM/WebWorker)
   lexer.ts, parser.ts, ast.ts    Lexer (tokens with columns), Parser (Pratt), syntax tree types
@@ -55,13 +63,18 @@ src/language/                    the sheet language, bundled into the worker (ow
   state.ts                       InterpreterState (saved), SheetGlobalInfo (autocomplete): the plain data the app gets
   version.ts                     LANGUAGE_VERSION, saved with each sheet's interpreter state
   test-sheet.ts                  test helpers: TestSheet (entries in, console text out, host requests)
-src/main/main.ts                 main process (window, menu, lifecycle)
+src/main/main.ts                 main process (window, menu, lifecycle, IPC); no other main file imports Electron
+  session-store.ts               SessionStore: session.json (atomic writes), set-aside and copies
+  sync/session-sync.ts           SessionSync: local-first sync with the server (launch, pushes, conflicts, connect)
+  sync/api-client.ts             SyncClient: signed requests to the backend's API; checkServerUrl
+  sync/device-key.ts             DeviceKey: this device's ECDSA P-256 key, encrypted at rest (safeStorage)
 src/preload/preload.ts           contextBridge API; types in src/shared/api.ts, declared in renderer/global.d.ts
 src/renderer/                    bundled by Vite (vite.config.mts), one class per file
   renderer.ts                    entry: restores the session, TabStrip + window shortcuts (Ctrl+T/W/Tab)
   session.ts                     session types, parseSession (shape check), SessionAutosave
   tabs.ts                        TabStrip, Tab (title, active state, owns a SheetConsole)
   journal-tab.ts                 JournalTab: the read-only dev journal (docs/dev-journal.yml); parseJournal
+  sync-ui.ts                     SyncUi: the sync indicator (top bar) and dialog (connect, add a device, disconnect)
   yml.d.ts                       types *.yml imports as unknown
   sheet-console.ts               SheetConsole: builds the console, connects the parts below, input key actions
   sheet-evaluator.ts             SheetEvaluator: the sheet's worker, entry ids/labels, run/clear/stop
@@ -71,7 +84,7 @@ src/renderer/                    bundled by Vite (vite.config.mts), one class pe
   highlight.ts                   syntax highlighting (input, entries, results), from the lexer's patterns
   messages.ts                    renderer <-> worker message types
   test-worker.ts                 InProcessWorker: the real worker run in-process, for DOM tests
-  test-ui.ts                     DOM test helpers: ConsoleDriver (sheet()), tab titles, clicks
+  test-ui.ts                     DOM test helpers: ConsoleDriver (sheet()), tab titles, clicks, FakeSync (window.sync)
   worker/                        evaluator worker (own tsconfig, WebWorker lib): the language's glue
     eval-worker.ts               entry: runs an Interpreter, answers requests, posts results, state, names; the SheetHost
     post.ts                      typed postMessage
@@ -92,15 +105,16 @@ The full reference is `docs/language.md`. The rules for any change:
 
 - Journal tab: always first, can't be closed (Ctrl+W ignores it), read-only, not part of the session; Ctrl+Tab cycles through it. A Vite plugin in `vite.config.mts` parses `docs/dev-journal.yml` at build time (a YAML error fails the build; a reused id, tasks included, makes it invalid), so rebuild after editing. While it's active, the session saves the last active sheet as `active`.
 - Autocomplete: names starting with the word at the caret. Tab inserts `name(` (`name()` with no params, `name` for a variable not holding a function). Enter inserts too when the pick completes the word (`completesWord`), else evaluates, like VS Code's "smart" Enter. Nothing is suggested inside a string literal.
-- Session: autosaved to `<userData>/session.json`: `%APPDATA%/calczone-dev` in dev (set in `main.ts`), `%APPDATA%/calczone` packaged (the installed copy's), `CALCZONE_USER_DATA` overrides both (e2e). Saved 500 ms after any change (`onChange` callbacks up through `TabStrip`) and synchronously on `beforeunload` (`saveNow` → `sendSync`). Each tab is a full snapshot (output lines, history, draft, `nextLabel`, the worker's `InterpreterState`), so nothing is re-evaluated on launch. The worker pushes its state after every eval/clear, because unload can't wait on it; a fresh worker gets `restore` first. New interpreter state goes in `InterpreterState` (`language/state.ts`) and `isConsole` in `session.ts`. The session's `version` is only for the file's shape. One that can't be read (corrupt, invalid, or from a newer language) is renamed to `session-unreadable-<time>.json` first, so it isn't overwritten. Main only stores the string (atomic tmp + rename). Driving the dev app reads and overwrites the dev session: back it up first.
+- Session: autosaved to `<userData>/session.json`: `%APPDATA%/calczone-dev` in dev (set in `main.ts`), `%APPDATA%/calczone` packaged (the installed copy's), `CALCZONE_USER_DATA` overrides both (e2e). Saved 500 ms after any change (`onChange` callbacks up through `TabStrip`) and synchronously on `beforeunload` (`saveNow` → `sendSync`). Each tab is a full snapshot (output lines, history, draft, `nextLabel`, the worker's `InterpreterState`), so nothing is re-evaluated on launch. The worker pushes its state after every eval/clear, because unload can't wait on it; a fresh worker gets `restore` first. New interpreter state goes in `InterpreterState` (`language/state.ts`) and `isConsole` in `session.ts`. The session's `version` is only for the file's shape. One that can't be read (corrupt, invalid, or from a newer language) is renamed to `session-unreadable-<time>.json` first, so it isn't overwritten. Main only stores the string (atomic tmp + rename). Driving the dev app reads and overwrites the dev session: back it up first, or set `CALCZONE_USER_DATA` to a temp folder.
+- Sync (`SessionSync`, journal #71): off until connected (File > Sync… or the top bar's indicator). Local first: `session.json` stays the source, each save is pushed 5 s later (and on quit, in `will-quit`), and at launch the server's copy is taken when it's newer and the local one has no changes of its own: changes are told by the content's hash against the base revision's (`sync.json`), since the page saves on every unload. A conflict keeps this device's session and saves the server's as `session-server-<time>.json`; connecting to a server that has a session writes it, keeps the local one as `session-before-sync-<time>.json`, drops the page's saves (`acceptsSaves`) and reloads the window. A session from a newer language on the server is never taken nor overwritten. Offline: retries with backoff. Each device has its own key (`device-key.bin`, encrypted with `safeStorage`) and signs every request; it joins with a one-time pairing code (admin CLI, or Add a device). Plain `http` only for localhost.
 
 ## Architecture rules
 
 - Keep `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true` and the strict CSP (`'self'` only, no inline, no `'unsafe-eval'`).
-- Privileged features: type in `shared/api.ts`, implement in preload, declare in `global.d.ts`; Node/OS work goes in main via `ipcMain.handle`. The sandboxed preload can only `require('electron')` (`import type` is fine).
+- Privileged features: type in `shared/api.ts`, implement in preload, declare in `global.d.ts`; Node/OS work goes in main via `ipcMain.handle`. All networking is main's (the sync client): the renderer and worker never reach the network, and the CSP stays `'self'`. The sandboxed preload can only `require('electron')` (`import type` is fine).
 - Entries are interpreted, never run as JavaScript (no `eval`). They're evaluated only in the worker, so a long evaluation can't freeze the UI and Esc can stop it. The worker sends back only strings.
 - Vite config: `base: './'` (the app loads over `file://`), worker `format: 'iife'`, and a plugin that imports `*.yml` as parsed data (with the `yaml` devDependency). The worker must be created as `new Worker(new URL('./worker/eval-worker.ts', import.meta.url))` for Vite to bundle it. Vite's root is `src/renderer`, so Vitest's `test.dir` is `src/` (absolute) to find the tests in `src/language` too, and not `backend/tests`.
-- tsconfigs extend `tsconfig.base.json`: root (main/preload/shared, Node, `nodenext`, emits), `src/renderer` (DOM, noEmit), `src/renderer/worker` (WebWorker, noEmit), `src/language` (ES only, noEmit). TypeScript is v7: use `nodenext`/`bundler`, not `node10`.
+- tsconfigs extend `tsconfig.base.json`: root (main/preload/shared, Node, `nodenext`, emits), `src/renderer` (DOM, noEmit), `src/renderer/worker` (WebWorker, noEmit), `src/language` (ES only, noEmit), `e2e` and `backend/tests` (Node, noEmit). Main's tests compile into `dist/` with it; electron-builder leaves out `*.test.js`. TypeScript is v7: use `nodenext`/`bundler`, not `node10`.
 
 ## Gotchas
 
