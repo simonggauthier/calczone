@@ -23,6 +23,27 @@
         in the input only what typing more can't fix (an unexpected character, a `)` with no
         `(`); in a submitted entry also an unclosed `(` and an unterminated string. Text over
         10,000 characters (a long list) is shown plain. Moved from AI suggestions.
+    - id: 72
+      title: Move all language code to a language/ folder
+      notes: >
+        Priority (from Simon's todo). The language is spread over src/renderer/worker/ (lexer,
+        parser, ast, interpreter, user-function, types, checker, migrations, value,
+        sheet-globals, format) and src/renderer/ (language.ts, and highlight.ts, which uses the
+        lexer's patterns). Gather it in one folder, leaving the worker's glue (eval-worker.ts,
+        post.ts) and the renderer's UI where they are. Open: where (src/language/, beside main,
+        preload and renderer?); whether it gets its own tsconfig with no DOM or WebWorker lib,
+        so it can't depend on either; which side messages.ts and InterpreterState go; where
+        test-sheet.ts and the language's tests move. No language change, so no version bump.
+        Update the layout in CLAUDE.md, docs/language.md and docs/testing.md.
+    - id: 18
+      title: Math library (sqrt, sin, ln, pi, round, min, max...)
+      notes: >
+        Priority (from Simon's todo: standard math functions as built-ins). The everyday
+        calculator built-ins, in sheetGlobals with declared types. Open: are pi and e constants
+        (needs names that aren't calls, like variables) or functions (pi())? Degrees or radians
+        for trig, or both? The new names are reserved: bump LANGUAGE_VERSION, and the migration
+        drops the sheet's functions and variables that have them, as #4 did. Moved from AI
+        suggestions.
     - id: 71
       title: Save sessions through a PHP API (a backend subproject)
       notes: >
@@ -466,11 +487,6 @@
         Show the input's value greyed out under it as you type, like a browser console. Needs a
         side-effect-free evaluation in the worker: built-ins like title() and clear() must not
         run, and nothing is stored in l<n>. Debounced, and cut short if it runs too long.
-    - id: 18
-      title: Math library (sqrt, sin, ln, pi, round, min, max...)
-      notes: >
-        The everyday calculator built-ins. Open: are pi and e constants (needs names that aren't
-        calls, like variables) or functions (pi())? Degrees or radians for trig, or both?
     - id: 19
       title: Units (3 km + 200 m, 5 ft in cm)
       notes: >

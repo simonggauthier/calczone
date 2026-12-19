@@ -26,8 +26,9 @@ definition, so they declare their parameter and return types
 Values are numbers, strings, functions (built-in or defined in the sheet), lists and "no value"
 (`undefined`, from `clear()` / `exit()`). Done: phases 1 and 2, single-line functions with
 declared types from phase 3, strings, `title()` and lists from phase 4, and autosave from
-phase 5. Next up: rich
-results, then note taking written in the language (see Open decisions for both), then
+phase 5. Next up: moving the
+language's code into its own folder (journal #72), standard math built-ins (`sqrt`, `sin`,
+`round`...; journal #18), then rich results, then note taking written in the language (see Open decisions for both), then
 comparisons, `if` and loops.
 
 ## 1. Arithmetic (done)
@@ -38,6 +39,9 @@ comparisons, `if` and loops.
 - `l<n>` references to earlier results. Referencing a failed entry throws `l3 failed: ...`.
 - Calls to built-ins: `sum`, `avg`, `clear`, `exit`; later `s`/`n` (number to string and back)
   and `title` with strings. Autocomplete suggests them.
+- **Next:** standard math built-ins (`sqrt`, `sin`, `ln`, `round`, `min`, `max`, `pi`...).
+  Open: constants or calls (`pi` or `pi()`), degrees or radians. Their names become reserved,
+  so a language version bump with a migration. See journal #18.
 
 ## 2. Variables (done)
 
