@@ -119,6 +119,23 @@
         - id: 79
           title: Docs for sync and the backend
           done: true
+    - id: 80
+      title: Journal tab, a toggle to hide what's done
+      notes: >
+        Priority (from Simon's todo). A toggle in the Journal tab hides done items and done
+        tasks; on by default. Open: where it goes (a checkbox above the sections?), whether an
+        item marked done that still has tasks left is hidden, whether the done count beside an
+        item's tasks stays, and whether the toggle's state is remembered across launches (the
+        journal isn't part of the session).
+    - id: 81
+      title: A menu item to load the session from the server now
+      notes: >
+        Priority (from Simon's todo). Takes the server's session right away, without waiting
+        for a launch: like connecting (#71), keep the local one as
+        `session-before-sync-<time>.json`, drop the page's saves and reload the window. Under
+        File, beside Sync…, disabled while sync is off. Open: ask first when the local session
+        has changes the server doesn't have? What if the server's is from a newer language (it's
+        never taken)? Also a "push now"?
     - id: 1
       title: Better-looking tabs (cosmetic UI)
       done: true
@@ -163,6 +180,7 @@
         #61: Enter accepts again when the pick completes the word.
     - id: 16
       title: Automated tests
+      done: true
       notes: >
         Vitest (`npm test`), reusing the Vite config, with unit tests next to the code. Every
         language change adds cases.
@@ -212,8 +230,6 @@
             env var CALCZONE_USER_DATA gives it a temp user data folder, never the dev session.
             Vitest with its own config; not in the pre-commit hook (needs a build, opens a window),
             though a run takes about 1.5 s.
-        - id: 34
-          title: Run the tests in CI (GitHub Actions)?
     - id: 61
       title: Enter accepts a suggestion again, as in VS Code
       done: true
@@ -470,6 +486,23 @@
         again; live preview (#17) must never call it. `ai` becomes a built-in name: bump
         LANGUAGE_VERSION, and the migration drops the sheet's functions and variables named
         `ai`, as #4 did for its names.
+    - id: 82
+      title: Analysis, updating Electron and the app
+      notes: >
+        From Simon's todo. Look into how to keep Electron up to date (how far behind we are,
+        the upgrade path, what breaks) and how an installed copy gets new versions of calczone
+        (electron-builder's auto-update, where releases would be published, unsigned Windows
+        builds, or staying with `npm run install-local`). The result is a recommendation, then
+        items for the work.
+    - id: 83
+      title: A "bashrc", entries shared by all the sheets of a session
+      notes: >
+        Late priority (from Simon's todo). A file of entries common to all the tabs of a
+        session, like a .bashrc: definitions (functions, variables) every sheet starts with.
+        Needs some kind of editor to write it (a tab, like the Journal's?). Open: when it runs
+        (each sheet's worker on start and restore, again when it changes?), how its names and a
+        sheet's own relate, how its errors are shown, and where it's saved (in session.json,
+        so it syncs).
 
 - section: Wishes
   items:

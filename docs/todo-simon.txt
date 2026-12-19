@@ -1,6 +1,0 @@
-- Add a toggle in the journal tab to hide completed tasks, on by default, top priority
-- add a menu option to load the session from server now, top priority
-- add a "bashrc" like file common to all tabs in a session (late priority, some kind of editor needs to be implemented)
-remove task #34 from the journal
-add a note to CLAUDE.md that for now, the migration are note important and we can drop anyghint from the old language when we update
-add a note to CLAUDE.md to clear todo-simon.txt when processed

@@ -15,6 +15,7 @@ Docs: `docs/language.md` (the language as it is, how to add a built-in, language
 - When choosing what to work on, or asked "what's next", go by `Next`, in order, from the top.
 - When building a journal item, follow its notes. When it's done, mark it `done: true` in the same commit. If the plan changed while building it, update its notes, or the other items it affects.
 - Keep `docs/language-roadmap.md` and `docs/language.md` consistent with the journal for language features.
+- `docs/todo-simon.txt` is Simon's inbox of requests (new items, journal edits, notes for this file). When asked to process it, do what each line asks (new features go in the journal as above), then empty the file, in the same commit.
 
 ## Commands
 
@@ -98,7 +99,7 @@ The full reference is `docs/language.md`. The rules for any change:
 - Shown values can be typed back in (strings as JSON, lists as `list(...)`); keep it that way for new types.
 - Built-ins go in `sheetGlobals` (`language/sheet-globals.ts`); see "Adding a built-in" in `docs/language.md`.
 - `src/language/` depends on nothing outside it, and has no DOM or WebWorker types: what it needs from the app goes through `SheetHost`, which the worker implements.
-- When a change makes saved states read differently or fail (syntax, reserved names, `format` output, function semantics), bump `LANGUAGE_VERSION` and add a migration (see "Saved states and language versions").
+- When a change makes saved states read differently or fail (syntax, reserved names, `format` output, function semantics), bump `LANGUAGE_VERSION` and add a migration (see "Saved states and language versions"). For now migrations aren't important: a migration may simply drop whatever the old language had that the new one reads differently (results, variables, functions) instead of converting it.
 - Update `docs/language.md`, the roadmap and the journal in the same commit.
 
 ## App behavior worth knowing
