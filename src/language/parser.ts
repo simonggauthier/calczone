@@ -5,16 +5,9 @@ import type { ParamType, Type, ValueType } from './types';
 // Types named by a single word; `function(...) -> ...` is the other kind.
 const SIMPLE_TYPES = ['number', 'string', 'list', 'any', 'void'] as const;
 
-// Binding power of each binary operator; `^` is right-associative. Unary `+`/`-` sit between
-// `* / %` and `^`, so `-2^2` is -(2^2).
-const BINARY: Record<BinaryOperator, { precedence: number; rightAssociative?: boolean }> = {
-  '+': { precedence: 10 },
-  '-': { precedence: 10 },
-  '*': { precedence: 20 },
-  '/': { precedence: 20 },
-  '%': { precedence: 20 },
-  '^': { precedence: 40, rightAssociative: true },
-};
+// Binding power of each binary operator, all left-associative. Unary `+`/`-` bind tighter than
+// any of them: `-2 * 3` is (-2) * 3. Powers are a built-in, pow(x, y).
+const BINARY: Record<BinaryOperator, number> = { '+': 10, '-': 10, '*': 20, '/': 20, '%': 20 };
 const UNARY_PRECEDENCE = 30;
 
 function isBinaryOperator(token: Token): token is Token & { text: BinaryOperator } {
@@ -135,10 +128,10 @@ export class Parser {
     for (;;) {
       const token = this.peek();
       if (!isBinaryOperator(token)) return left;
-      const { precedence, rightAssociative } = BINARY[token.text];
+      const precedence = BINARY[token.text];
       if (precedence < minPrecedence) return left;
       this.position++;
-      const right = this.parseExpression(rightAssociative ? precedence : precedence + 1);
+      const right = this.parseExpression(precedence + 1);
       left = { kind: 'binary', operator: token.text, left, right };
     }
   }

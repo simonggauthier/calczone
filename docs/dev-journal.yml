@@ -41,13 +41,36 @@
         no version bump.
     - id: 18
       title: Math library (sqrt, sin, ln, pi, round, min, max...)
+      done: true
       notes: >
         Priority (from Simon's todo: standard math functions as built-ins). The everyday
-        calculator built-ins, in sheetGlobals with declared types. Open: are pi and e constants
-        (needs names that aren't calls, like variables) or functions (pi())? Degrees or radians
-        for trig, or both? The new names are reserved: bump LANGUAGE_VERSION, and the migration
-        drops the sheet's functions and variables that have them, as #4 did. Moved from AI
-        suggestions.
+        calculator built-ins, in sheetGlobals with declared types. Moved from AI suggestions.
+        Decided: pi() and e() are calls, not constants, like true()/false() (#70). Trig in
+        radians, with deg(x) and rad(x) to convert. ln(x) is the natural log, log(x, base?)
+        defaults to 10; round(x, digits?). `^` goes: pow(x, y) is the only power. Values follow
+        the floats, as 0/0 does: sqrt(-1) and ln(-1) are NaN, not errors. LANGUAGE_VERSION 5,
+        one migration for both tasks. min() and max() with no value are a RangeError (JS gives
+        ±Infinity). log uses Math.log10/log2 for bases 10 and 2, so log(1000) is exactly 3;
+        other bases divide logs and can be off in the last digit.
+      tasks:
+        - id: 73
+          title: pow(x, y) replaces the ^ operator
+          done: true
+          notes: >
+            `^` becomes a SyntaxError pointing to pow. Unary minus then binds tighter than every
+            binary operator: -2^2 was -(2^2), and is now written -pow(2, 2). The migration drops
+            the saved functions whose source uses `^` (outside strings), and the results and
+            variables holding one, as the version 4 one did, rather than rewriting them.
+        - id: 74
+          title: The math built-ins
+          done: true
+          notes: >
+            abs, sqrt, round(x, digits?), floor, ceil, trunc, sign, min and max (variadic, also
+            one list, like sum; at least one value), sin, cos, tan, asin, acos, atan,
+            atan2(y, x), deg, rad, exp, ln, log(x, base?), pow, pi(), e(). round rounds halves
+            away from zero, on the decimal digits as shown (round(1.005, 2) is 1.01). The names
+            are reserved: the migration drops the sheet's functions and variables that have
+            them, as #4's did.
     - id: 71
       title: Save sessions through a PHP API (a backend subproject)
       notes: >
@@ -424,7 +447,7 @@
     - id: 15
       title: Test the Mac and Linux targets
     - id: 23
-      title: Anonymous functions (x => x^2)
+      title: Anonymous functions (x => x * x)
       notes: >
         Function values without a name, to pass to map() (and plot(), filter() later) without
         defining a named one first. Also to fix a function's arguments when passing it: with
@@ -432,17 +455,17 @@
         named wrapper, g() = f2(5), then f(g); this would be f(() => f2(5)). Moved from AI
         suggestions. No closures, decided: like user functions, the body sees only its own
         parameters, and other names are looked up at call time. So it's fully described by its
-        source text, shown and saved as such (<user function x => x^2>). Using an enclosing function's
+        source text, shown and saved as such (<user function x => x * x>). Using an enclosing function's
         parameter in the body (h(v) = map(x => x + v, l)) throws a SyntaxError when h is defined,
         rather than silently finding a sheet variable v at call time; pass the value as an
-        argument instead. Open: the syntax (x => x^2, (x, y) => x + y, () => ...). Since #10,
+        argument instead. Open: the syntax (x => x * x, (x, y) => x + y, () => ...). Since #10,
         user functions declare their types: an anonymous one needs them too ((x: number) -> number
-        => x^2?), or they could come from where it's passed (map's function(any) -> any).
+        => x * x?), or they could come from where it's passed (map's function(any) -> any).
       tasks:
         - id: 62
           title: Decide the syntax
           notes: >
-            Likely JS-like: x => x^2, (x, y) => x + y, () => 1. The body is the rest of the
+            Likely JS-like: x => x * x, (x, y) => x + y, () => 1. The body is the rest of the
             expression (lowest precedence), so x => x + 1 is one function, and map(x => x + 1, l)
             ends it at the comma. Must it be on one line, like a definition (its source is how
             it's shown and saved)? `=>` is a SyntaxError today (`>` isn't even a token), so no
@@ -454,7 +477,7 @@
             parenthesized list of names followed by `=>` (lookahead: `(x)` alone is grouping),
             into a new syntax tree node with its params, body and source (sliced from the entry
             by column). Allowed wherever an expression is: an argument, an assignment's value
-            (sq = x => x^2), an entry alone, a definition's body. Repeated param names are a
+            (sq = x => x * x), an entry alone, a definition's body. Repeated param names are a
             SyntaxError, as for definitions.
         - id: 64
           title: Evaluate and call them
@@ -463,8 +486,8 @@
             class of its own); typeName is still `function`. Called like any function value,
             with the arity check; errors name it by what holds it (x() takes 1 argument, got 0)
             or by its source. The body sees only its own params; other names are looked up at
-            call time, in the user functions' order. Covers f(() => f2(5)), map(x => x^2, l) and
-            sq = x => x^2; sq(3).
+            call time, in the user functions' order. Covers f(() => f2(5)), map(x => x * x, l) and
+            sq = x => x * x; sq(3).
         - id: 65
           title: Reject enclosing functions' parameters in the body
           notes: >
@@ -476,7 +499,7 @@
         - id: 66
           title: Show, save and restore them
           notes: >
-            format shows <user function x => x^2>; saveValue keeps it as that text, alone or
+            format shows <user function x => x * x>; saveValue keeps it as that text, alone or
             in a list. restoreValue parses a user function's text as a definition: tell an
             anonymous function by its `=>` and parse it back as an expression. Restoring
             one that no longer parses fails that result, like a user function today. Update

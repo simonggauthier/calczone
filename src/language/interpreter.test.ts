@@ -5,7 +5,7 @@ import { run, TestSheet } from './test-sheet';
 type Case = [entries: string | string[], shown: string];
 
 // Definitions many cases use.
-const SQ = 'sq(x: number) -> number = x^2';
+const SQ = 'sq(x: number) -> number = pow(x, 2)';
 const TWICE = 'twice(f: function(number) -> number, x: number) -> number = f(f(x))';
 
 function cases(table: Case[]): void {
@@ -20,9 +20,8 @@ describe('arithmetic', () => {
     ['2 + 3 * 4', '14'],
     ['(2 + 3) * 4', '20'],
     ['10 - 4 - 3', '3'],
-    ['2 ^ 3 ^ 2', '512'],
-    ['-2^2', '-4'],
-    ['(-2)^2', '4'],
+    ['-2 * 3', '-6'],
+    ['-(2 + 3)', '-5'],
     ['2 * -3', '-6'],
     ['1 - -1', '2'],
     ['+3', '3'],
@@ -46,6 +45,7 @@ describe('syntax errors', () => {
     ['1 2', "SyntaxError: Unexpected '2' at column 3"],
     ['1 "a"', 'SyntaxError: Unexpected string at column 3'],
     ['1 $', "SyntaxError: Unexpected character '$' at column 3"],
+    ['2^3', "SyntaxError: Unexpected character '^' at column 2: use pow(x, y) for powers"],
     ['sum(1,)', "SyntaxError: Unexpected ')' at column 7"],
     ['3 = 4', "SyntaxError: Unexpected '=' at column 3"],
     ['a = b = 1', "SyntaxError: Unexpected '=' at column 7"],
@@ -122,6 +122,68 @@ describe('built-ins', () => {
     ['nope', 'ReferenceError: nope is not defined'],
     ['nope(1)', 'ReferenceError: nope is not defined'],
   ]);
+
+  describe('math', () => {
+    cases([
+      ['min(3, 1, 2)', '1'],
+      ['max(3, 1, 2)', '3'],
+      ['max(range(5))', '4'],
+      ['min()', 'RangeError: min() needs at least one value'],
+      ['max(list())', 'RangeError: max() needs at least one value'],
+      ['min(1, "a")', 'TypeError: "a" is a string, not a number'],
+      ['abs(-2.5)', '2.5'],
+      ['sqrt(16)', '4'],
+      ['sqrt(-1)', 'NaN'],
+      ['floor(-2.5)', '-3'],
+      ['ceil(2.1)', '3'],
+      ['trunc(-2.7)', '-2'],
+      ['sign(-3)', '-1'],
+      ['pow(2, 10)', '1024'],
+      ['pow(-2, 2)', '4'],
+      ['-pow(2, 2)', '-4'],
+      ['pow(2, 0.5)', '1.4142135623730951'],
+      ['pow(2)', 'TypeError: pow() takes 2 arguments, got 1'],
+      ['exp(0)', '1'],
+      ['ln(e())', '1'],
+      ['ln(0)', '-Infinity'],
+      ['log(1000)', '3'],
+      ['log(8, 2)', '3'],
+      ['log(81, 9)', '2'],
+      ['sin(0)', '0'],
+      ['cos(pi())', '-1'],
+      ['tan(0)', '0'],
+      ['asin(1) * 2', '3.141592653589793'],
+      ['acos(1)', '0'],
+      ['atan(1) * 4', '3.141592653589793'],
+      ['atan2(1, -1)', '2.356194490192345'],
+      ['deg(pi())', '180'],
+      ['rad(180)', '3.141592653589793'],
+      ['round(sin(rad(30)), 10)', '0.5'],
+      ['pi()', '3.141592653589793'],
+      ['e()', '2.718281828459045'],
+      ['pi', '<built-in function pi>'],
+      ['pi * 2', 'TypeError: pi is a function, not a number'],
+      ['pi(1)', 'TypeError: pi() takes 0 arguments, got 1'],
+    ]);
+
+    cases([
+      ['round(2.5)', '3'],
+      ['round(-2.5)', '-3'],
+      ['round(2.4)', '2'],
+      ['round(3.14159, 2)', '3.14'],
+      ['round(1.005, 2)', '1.01'],
+      ['round(-1.005, 2)', '-1.01'],
+      ['round(1234.5, -2)', '1200'],
+      ['round(1e-7, 7)', '1e-7'],
+      ['round(1e21, 2)', '1e+21'],
+      ['round(0.1 + 0.2, 15)', '0.3'],
+      ['round(5, 400)', '5'],
+      ['round(5, -400)', '0'],
+      ['round(0/0)', 'NaN'],
+      ['round(-1/0)', '-Infinity'],
+      ['round(1.5, 0.5)', 'RangeError: round() digits must be a whole number, not 0.5'],
+    ]);
+  });
 
   it('counts arguments before evaluating them', () => {
     expect(run('s(nope, 1)')).toBe('TypeError: s() takes 1 argument, got 2');
@@ -214,13 +276,13 @@ describe('results', () => {
 
 describe('user functions', () => {
   cases([
-    [SQ, '<user function sq(x: number) -> number = x^2>'],
-    ['  sq(x:number)->number   =  x^2  ', '<user function sq(x:number)->number   =  x^2>'],
+    [SQ, '<user function sq(x: number) -> number = pow(x, 2)>'],
+    ['  sq(x:number)->number   =  pow(x, 2)  ', '<user function sq(x:number)->number   =  pow(x, 2)>'],
     ['one() -> number = 1', '<user function one() -> number = 1>'],
     [[SQ, 'sq(3)'], '9'],
     [['one() -> number = 1', 'one() + one()'], '2'],
     [[SQ, 'sq(1, 2)'], 'TypeError: sq() takes 1 argument, got 2'],
-    [[SQ, 'sq'], '<user function sq(x: number) -> number = x^2>'],
+    [[SQ, 'sq'], '<user function sq(x: number) -> number = pow(x, 2)>'],
     [[SQ, '-sq'], 'TypeError: sq is a function, not a number'],
     [[TWICE, SQ, 'twice(sq, 3)'], '81'],
     [['y = 2', 'f(x: number) -> number = x + y', 'f(1)'], '3'],
@@ -248,7 +310,7 @@ describe('user functions', () => {
 describe('type annotations', () => {
   cases([
     ['f(g: function(number, string?) -> list, h: function(...number) -> function() -> void) -> any = 1', '<user function f(g: function(number, string?) -> list, h: function(...number) -> function() -> void) -> any = 1>'],
-    ['sq(x) = x^2', 'SyntaxError: sq() needs types, as in sq(x: number) -> number = ...'],
+    ['sq(x) = pow(x, 2)', 'SyntaxError: sq() needs types, as in sq(x: number) -> number = ...'],
     ['f(1) = 2', 'SyntaxError: f() needs types, as in f(x: number) -> number = ...'],
     ['f(x) -> number = x', "SyntaxError: Expected a type for 'x' at column 3"],
     ['f(x: number, y) -> number = x', "SyntaxError: Expected a type for 'y' at column 14"],

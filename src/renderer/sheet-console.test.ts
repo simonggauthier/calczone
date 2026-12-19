@@ -119,22 +119,22 @@ describe('history', () => {
 
 describe('suggestions', () => {
   it('take Up/Down and Tab while shown', async () => {
-    console_.enter('sq(x: number) -> number = x^2');
+    console_.enter('sq(x: number) -> number = pow(x, 2)');
     await console_.waitForLines(2);
 
     console_.type('s'); // a built-in itself: first
-    expect(console_.suggestions()).toEqual(['*s(number)', 'sum(...values)', 'sq(x: number)']);
+    expect(console_.suggestions()).toEqual(['*s(number)', 'sum(...values)', 'sqrt(x)', 'sign(x)', 'sin(x)', 'sq(x: number)']);
     console_.press('ArrowDown');
     console_.press('ArrowDown');
     console_.press('Tab');
-    expect(console_.input.value).toBe('sq(');
+    expect(console_.input.value).toBe('sqrt(');
 
     console_.input.value = '';
     console_.type('s');
     console_.press('ArrowUp');
     console_.press('ArrowUp');
     console_.press('Tab');
-    expect(console_.input.value).toBe('sum(');
+    expect(console_.input.value).toBe('sin(');
     expect(console_.lines()).toHaveLength(2);
   });
 
@@ -149,7 +149,7 @@ describe('suggestions', () => {
     console_.type('a');
     console_.press('ArrowDown');
     console_.press('Enter');
-    expect(console_.input.value).toBe('at(');
+    expect(console_.input.value).toBe('abs(');
     expect(await console_.settledLines()).toEqual([]);
   });
 
@@ -157,7 +157,9 @@ describe('suggestions', () => {
     console_.enter('a = 2');
     await console_.waitForLines(2);
     console_.type('3 * a');
-    expect(console_.suggestions()).toEqual(['*a', 'avg(...values)', 'at(list, index)']);
+    expect(console_.suggestions()).toEqual([
+      '*a', 'avg(...values)', 'abs(x)', 'asin(x)', 'acos(x)', 'atan(x)', 'atan2(y, x)', 'at(list, index)',
+    ]);
     console_.press('Enter');
     expect(console_.suggestions()).toEqual([]);
     expect(console_.input.value).toBe('');
@@ -231,15 +233,15 @@ describe('syntax highlighting', () => {
   });
 
   it('highlights entries and results in the output, not errors', async () => {
-    console_.enter('sq(x: number) -> number = x^2');
+    console_.enter('sq(x: number) -> number = pow(x, 2)');
     await console_.waitForLines(2);
     console_.enter('sum((1)');
     await console_.waitForLines(4);
     console_.enter('list(sq(2), "a")');
     await console_.waitForLines(6);
     const [definition, defined, unclosed, error, call, result] = console_.lineElements();
-    expect(highlights(definition)).toEqual(['call:sq', 'name:x', 'type:number', 'type:number', 'name:x', 'number:2']);
-    expect(highlights(defined)).toEqual(['name:user', 'name:function', 'call:sq', 'name:x', 'type:number', 'type:number', 'name:x', 'number:2']);
+    expect(highlights(definition)).toEqual(['call:sq', 'name:x', 'type:number', 'type:number', 'call:pow', 'name:x', 'number:2']);
+    expect(highlights(defined)).toEqual(['name:user', 'name:function', 'call:sq', 'name:x', 'type:number', 'type:number', 'call:pow', 'name:x', 'number:2']);
     expect(highlights(unclosed)).toEqual(['call:sum', 'punctuation:(!', 'number:1']);
     expect(highlights(error)).toEqual([]);
     expect(highlights(call)).toEqual(['call:list', 'call:sq', 'number:2', 'string:"a"']);

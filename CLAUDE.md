@@ -50,7 +50,7 @@ src/language/                    the sheet language, bundled into the worker (ow
   checker.ts                     TypeChecker: a user function's body against its declared types, without running it
   migrations.ts                  upgrades a saved InterpreterState from older language versions
   value.ts                       Value types (List, SheetFunction...), isList, isFunction, typeName
-  sheet-globals.ts               built-in sheet functions (sum, avg, s, n, list, range, len, at, map, title, clear, exit); SheetHost
+  sheet-globals.ts               built-in sheet functions (sum, avg, math, s, n, list, range, len, at, map, title, clear, exit); SheetHost
   format.ts                      value/error formatting, saveValue
   state.ts                       InterpreterState (saved), SheetGlobalInfo (autocomplete): the plain data the app gets
   version.ts                     LANGUAGE_VERSION, saved with each sheet's interpreter state

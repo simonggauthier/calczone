@@ -36,7 +36,7 @@ describe('snapshot and restore', () => {
     '-0',
     '0 / 0',
     '"a\\"b\\n"',
-    'sq(x: number) -> number = x^2',
+    'sq(x: number) -> number = pow(x, 2)',
     'list(1, "x", list(sum, sq), range(2))',
     'nope',
     'clear()',
@@ -54,7 +54,7 @@ describe('snapshot and restore', () => {
     expect(copy.run('l3')).toBe('NaN');
     expect(copy.run('l4')).toBe('"a\\"b\\n"');
     expect(copy.run('l5(3)')).toBe('9');
-    expect(copy.run('l6')).toBe('list(1, "x", list(<built-in function sum>, <user function sq(x: number) -> number = x^2>), list(0, 1))');
+    expect(copy.run('l6')).toBe('list(1, "x", list(<built-in function sum>, <user function sq(x: number) -> number = pow(x, 2)>), list(0, 1))');
     expect(copy.run('l7')).toBe('Error: l7 failed: ReferenceError: nope is not defined');
     expect(copy.run('l8')).toBe('undefined');
     expect(copy.run('sq(2) + a(3)')).toBe('13');
@@ -195,7 +195,7 @@ describe('migrations', () => {
         { name: 'b', value: { list: ['<user function sq(x) = x^2>'] } },
         { name: 'c', value: '<built-in function avg>' },
       ],
-    });
+    }, 4);
     expect(state).toEqual({
       language: 4,
       results: [
@@ -211,5 +211,52 @@ describe('migrations', () => {
     expect(copy.run('l1(1, 2)')).toBe('3');
     expect(copy.run('l2')).toBe('ReferenceError: l2 is not defined');
     expect(copy.run('c')).toBe('<built-in function avg>');
+  });
+
+  it('4 → 5 drops what uses ^ or has a math built-in\'s name', () => {
+    const cube = '<user function cube(x: number) -> number = x^3>';
+    const state = migrate({
+      language: 4,
+      results: [
+        { label: 1, ok: true, value: cube },
+        { label: 2, ok: true, value: { list: ['1', { list: [cube] }] } },
+        { label: 3, ok: true, value: '<user function sqrt(x: number) -> number = x>' },
+        { label: 4, ok: true, value: '<user function up(x: string) -> string = x + "^">' },
+        { label: 5, ok: true, value: '"2^3"' },
+        { label: 6, ok: true, value: '<built-in function sum>' },
+        { label: 7, ok: false, error: "SyntaxError: Unexpected character '$' at column 2" },
+      ],
+      functions: [
+        'cube(x: number) -> number = x^3',
+        'sqrt(x: number) -> number = x',
+        'e () -> number = 3',
+        'up(x: string) -> string = x + "^"',
+        'esc(x: string) -> string = x + "\\"^"',
+        'twice(x: number) -> number = x * 2',
+      ],
+      variables: [
+        { name: 'pi', value: '3.14' },
+        { name: 'e', value: '2.7' },
+        { name: 'a', value: cube },
+        { name: 'b', value: { list: [cube] } },
+        { name: 'c', value: '"^"' },
+      ],
+    }, 5);
+    expect(state).toEqual({
+      language: 5,
+      results: [
+        { label: 4, ok: true, value: '<user function up(x: string) -> string = x + "^">' },
+        { label: 5, ok: true, value: '"2^3"' },
+        { label: 6, ok: true, value: '<built-in function sum>' },
+        { label: 7, ok: false, error: "SyntaxError: Unexpected character '$' at column 2" },
+      ],
+      functions: ['up(x: string) -> string = x + "^"', 'esc(x: string) -> string = x + "\\"^"', 'twice(x: number) -> number = x * 2'],
+      variables: [{ name: 'c', value: '"^"' }],
+    });
+    const copy = restored(state);
+    expect(copy.run('l4("a")')).toBe('"a^"');
+    expect(copy.run('esc("a")')).toBe('"a\\"^"');
+    expect(copy.run('twice(2) + pi()')).toBe('7.141592653589793');
+    expect(copy.run('l1')).toBe('ReferenceError: l1 is not defined');
   });
 });

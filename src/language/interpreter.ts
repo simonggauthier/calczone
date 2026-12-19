@@ -344,8 +344,6 @@ function applyBinary(operator: BinaryOperator, left: number, right: number): num
       return left / right;
     case '%':
       return left % right;
-    case '^':
-      return left ** right;
   }
 }
 

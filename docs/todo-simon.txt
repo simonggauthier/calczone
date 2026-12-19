@@ -1,1 +1,1 @@
-- add standard math functions to builtins
+- Add a toggle in the journal tab to hide completed tasks, on by default

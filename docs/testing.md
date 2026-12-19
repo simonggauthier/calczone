@@ -53,4 +53,5 @@ included).
 - Not in `npm test` or the pre-commit hook (needs a build, opens a window for a few seconds). Run it
   after changing main, preload, the session, the CSP or the build.
 - Occasionally Vitest fails to collect it (`failed to find the runner`, no tests run): not
-  reproducible on demand, a rerun passes.
+  reproducible on demand, a rerun usually passes. Once it kept failing from Git Bash for the rest
+  of a session (the committed code too) while the same command passed from PowerShell.

@@ -30,9 +30,9 @@ it('evaluates entries, quits with exit(), and restores the sheet on relaunch', a
   expect(await app.enterAndWait('title("smoke")', 2)).toEqual(['title("smoke")', 'l1 ← "smoke"']);
   expect(await app.activeTitle()).toBe('smoke');
   expect(await app.enterAndWait('a = 2 + 3', 2)).toEqual(['a = 2 + 3', 'l2 ← 5']);
-  expect(await app.enterAndWait('sq(x: number) -> number = x^2', 2)).toEqual([
-    'sq(x: number) -> number = x^2',
-    'l3 ← <user function sq(x: number) -> number = x^2>',
+  expect(await app.enterAndWait('sq(x: number) -> number = pow(x, 2)', 2)).toEqual([
+    'sq(x: number) -> number = pow(x, 2)',
+    'l3 ← <user function sq(x: number) -> number = pow(x, 2)>',
   ]);
   expect(await app.enterAndWait('sq(a)', 2)).toEqual(['sq(a)', 'l4 ← 25']);
   const lines = await app.lines();

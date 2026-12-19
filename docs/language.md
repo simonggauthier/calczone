@@ -11,8 +11,9 @@ the worker (`src/renderer/worker/eval-worker.ts`) runs it and connects it to the
 ## Entries and values
 
 - One expression, function definition or assignment per entry. Newlines are whitespace.
-- Numbers are plain floats (`3`, `.5`, `1e3`), with `+ - * / % ^` and parentheses. `^` is
-  right-associative and tighter than unary minus (`-2^2 = -4`).
+- Numbers are plain floats (`3`, `.5`, `1e3`), with `+ - * / %` and parentheses, all
+  left-associative; unary `+`/`-` bind tighter than any of them. There's no power operator: `^` is a
+  SyntaxError pointing to `pow(x, y)` (language version 5 removed it), so `-pow(2, 2)` is -4.
 - Errors use JS error names: `SyntaxError: Unexpected ')' at column 5`.
 - Values are `number | string | function | list | undefined` (`undefined` = a built-in with no
   result), in `value.ts`. Their static types (`types.ts`) add `any` and `void` (no
@@ -35,6 +36,23 @@ them that way (`parseFormatted` reads them back). `+` joins two strings; a strin
 operators, unary minus and built-in arguments need numbers (`TypeError: "a" is a string, not a
 number`).
 
+## Math
+
+Built-ins on numbers, which follow the floats as the operators do (`sqrt(-1)` is `NaN`, `ln(0)`
+`-Infinity`, no errors):
+
+- `abs`, `sqrt`, `floor`, `ceil`, `trunc` (toward 0), `sign`, `pow(x, y)`, `exp`, `ln` (natural),
+  `log(x, base?)` (base 10 by default; 10 and 2 are exact: `log(1000)` is 3).
+- `round(x, digits?)`: halves away from 0 (`round(-2.5)` is -3); `digits` may be negative
+  (`round(1234, -2)` is 1200), and must be whole (else a `RangeError`). It moves the decimal point
+  in the number's text, not by multiplying, so it rounds the number as shown: `round(1.005, 2)` is
+  1.01.
+- `min`, `max`: variadic, or one list, like `sum`; with no value a `RangeError`.
+- Trig in radians: `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y, x)`; `deg(radians)` and
+  `rad(degrees)` convert (`sin(rad(30))`).
+- `pi()` and `e()` are calls, not constants: a built-in's name alone is the function (`pi` is
+  `<built-in function pi>`), as `true()`/`false()` will be (journal #70).
+
 ## Function values
 
 A built-in named without parentheses (`title`) is a function value, its `SheetGlobal` object, shown
@@ -54,7 +72,7 @@ and saved as `<built-in function title>`. Every operator and built-in argument r
   integer); `map(f, l)` calls `f` with each item (`f` must be callable as a `function(any) -> any`).
 - `+` joins two lists; any other operator, or a list mixed with another type, throws
   (`TypeError: l3 is a list, not a number`).
-- A variadic number built-in (`sum`, `avg`) also takes one list of numbers: `sum(range(1, 11))`
+- A variadic number built-in (`sum`, `avg`, `min`, `max`) also takes one list of numbers: `sum(range(1, 11))`
   (`item 2 of l3 is a string, not a number`).
 - Saved item by item (`SavedValue`: `{ list: [...] }`, built by `saveValue`), since a user
   function's source inside a list's text has no clear end.
@@ -67,7 +85,7 @@ and saved as `<built-in function title>`. Every operator and built-in argument r
   value but none), `function(number, string?, ...number) -> number`; `void` only as a return.
   `f(x) = ...` is a SyntaxError (`f() needs types, as in ...`).
 - The entry's value is the `UserFunction`, shown and saved with its trimmed source:
-  `<user function sq(x: number) -> number = x^2>`.
+  `<user function sq(x: number) -> number = pow(x, 2)>`.
 - The body sees only its parameters (no closures). Everything else (`l<n>`, variables, functions,
   built-ins) is looked up at call time, in the order parameter, result, variable or user function,
   built-in.

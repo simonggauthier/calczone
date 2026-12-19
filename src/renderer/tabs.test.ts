@@ -126,7 +126,7 @@ describe('TabStrip', () => {
   });
 
   it('gives each sheet its own results, functions and title', async () => {
-    sheet().enter('sq(x: number) -> number = x^2');
+    sheet().enter('sq(x: number) -> number = pow(x, 2)');
     await sheet().waitForLines(2);
     sheet().enter('title("Squares")');
     await sheet().waitForLines(4);
@@ -143,7 +143,7 @@ describe('saving and restoring sheets', () => {
   it('restores what snapshot() saved, without evaluating anything again', async () => {
     sheet().enter('k = 3');
     await sheet().waitForLines(2);
-    sheet().enter('sq(x: number) -> number = x^2');
+    sheet().enter('sq(x: number) -> number = pow(x, 2)');
     await sheet().waitForLines(4);
     sheet().enter('title("Squares")');
     await sheet().waitForLines(6);
@@ -161,9 +161,9 @@ describe('saving and restoring sheets', () => {
       title: 'Squares',
       console: {
         draft: 'sq(',
-        history: ['k = 3', 'sq(x: number) -> number = x^2', 'title("Squares")'],
+        history: ['k = 3', 'sq(x: number) -> number = pow(x, 2)', 'title("Squares")'],
         nextLabel: 4,
-        interpreter: { language: LANGUAGE_VERSION, functions: ['sq(x: number) -> number = x^2'], variables: [{ name: 'k', value: '3' }] },
+        interpreter: { language: LANGUAGE_VERSION, functions: ['sq(x: number) -> number = pow(x, 2)'], variables: [{ name: 'k', value: '3' }] },
       },
     });
 
@@ -175,8 +175,8 @@ describe('saving and restoring sheets', () => {
     expect(restored.lines()).toEqual([
       'k = 3',
       'l1 ← 3',
-      'sq(x: number) -> number = x^2',
-      'l2 ← <user function sq(x: number) -> number = x^2>',
+      'sq(x: number) -> number = pow(x, 2)',
+      'l2 ← <user function sq(x: number) -> number = pow(x, 2)>',
       'title("Squares")',
       'l3 ← "Squares"',
     ]);

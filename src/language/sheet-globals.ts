@@ -75,6 +75,77 @@ const sheetGlobals: SheetGlobal[] = [
     returns: 'number',
     call: (values) => values.reduce((total, v) => total + v, 0) / values.length,
   },
+  // Math. Values follow the floats, as `0/0` does: `sqrt(-1)` and `ln(0)` are NaN and -Infinity,
+  // not errors. Angles are in radians; deg and rad convert.
+  {
+    name: 'min',
+    params: ['...values'],
+    returns: 'number',
+    call: (values) => {
+      if (values.length === 0) throw new RangeError('min() needs at least one value');
+      return Math.min(...values);
+    },
+  },
+  {
+    name: 'max',
+    params: ['...values'],
+    returns: 'number',
+    call: (values) => {
+      if (values.length === 0) throw new RangeError('max() needs at least one value');
+      return Math.max(...values);
+    },
+  },
+  unary('abs', Math.abs),
+  unary('sqrt', Math.sqrt),
+  // `round(2.5)` is 3, `round(-2.5)` -3, `round(3.14159, 2)` 3.14, `round(1234, -2)` 1200.
+  {
+    name: 'round',
+    params: ['x', 'digits?'],
+    returns: 'number',
+    call: ([x, digits = 0]) => round(x, digits),
+  },
+  unary('floor', Math.floor),
+  unary('ceil', Math.ceil),
+  // Toward 0: `trunc(-2.7)` is -2.
+  unary('trunc', Math.trunc),
+  // -1, 0 or 1 (and -0 for -0, NaN for NaN).
+  unary('sign', Math.sign),
+  // `x` to the power `y`: `pow(2, 10)` is 1024. The language has no `^` operator.
+  {
+    name: 'pow',
+    params: ['x', 'y'],
+    returns: 'number',
+    call: ([x, y]) => x ** y,
+  },
+  unary('exp', Math.exp),
+  // The natural logarithm.
+  unary('ln', Math.log),
+  // Base 10 by default: `log(1000)` is 3, `log(8, 2)` 3.
+  {
+    name: 'log',
+    params: ['x', 'base?'],
+    returns: 'number',
+    call: ([x, base = 10]) => (base === 10 ? Math.log10(x) : base === 2 ? Math.log2(x) : Math.log(x) / Math.log(base)),
+  },
+  unary('sin', Math.sin),
+  unary('cos', Math.cos),
+  unary('tan', Math.tan),
+  unary('asin', Math.asin),
+  unary('acos', Math.acos),
+  unary('atan', Math.atan),
+  // The angle of the point (x, y), from -pi() to pi(): `atan2(1, -1)` is 3 * pi() / 4.
+  {
+    name: 'atan2',
+    params: ['y', 'x'],
+    returns: 'number',
+    call: ([y, x]) => Math.atan2(y, x),
+  },
+  // Radians to degrees, and back: `sin(rad(30))` is 0.5 (nearly).
+  unary('deg', (radians) => (radians * 180) / Math.PI, 'radians'),
+  unary('rad', (degrees) => (degrees * Math.PI) / 180, 'degrees'),
+  // Calls, not constants: a built-in's name alone is the function (`pi` is <built-in function pi>).
+  constant('pi', Math.PI),
+  constant('e', Math.E),
   // A number as a string, written as the console shows it: `s(1/4)` is "0.25". Types are
   // strict, so this is how a number goes into text: `"total: " + s(l3)`.
   {
@@ -199,6 +270,33 @@ const sheetGlobals: SheetGlobal[] = [
     },
   },
 ];
+
+// A built-in taking one number and returning one.
+function unary(name: string, fn: (x: number) => number, param = 'x'): SheetGlobal {
+  return { name, params: [param], returns: 'number', call: ([x]) => fn(x) };
+}
+
+// A built-in with no params that returns a number.
+function constant(name: string, value: number): SheetGlobal {
+  return { name, params: [], returns: 'number', call: () => value };
+}
+
+// `x` rounded to `digits` decimal digits (negative: to tens, hundreds...), halves away from 0.
+// The decimal point is moved in the number's text rather than by multiplying, so it rounds the
+// number as shown: round(1.005, 2) is 1.01, where 1.005 * 100 would be 100.49999999999999.
+function round(x: number, digits: number): number {
+  if (!Number.isInteger(digits)) throw new RangeError(`round() digits must be a whole number, not ${format(digits)}`);
+  const shifted = shift(Math.abs(x), digits);
+  // NaN and ±Infinity, or more digits than a float has: nothing to round.
+  if (!Number.isFinite(shifted)) return x;
+  return Math.sign(x) * shift(Math.round(shifted), -digits);
+}
+
+// `x` (finite, or the result isn't) times 10^digits, exactly as written in decimal.
+function shift(x: number, digits: number): number {
+  const [mantissa, exponent = '0'] = String(x).split('e');
+  return Number(`${mantissa}e${Number(exponent) + digits}`);
+}
 
 const signatures = new Map<SheetGlobal, FunctionType>(
   sheetGlobals.map((global) => {

@@ -8,7 +8,7 @@ export type Token =
 // Also used by the renderer's syntax highlighting (highlight.ts).
 export const NUMBER = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
 export const IDENTIFIER = /[A-Za-z_]\w*/y;
-export const PUNCTUATION = '+-*/%^(),=:?';
+export const PUNCTUATION = '+-*/%(),=:?';
 // Punctuation of more than one character, read before the single ones: a definition's return
 // type (`-> number`) and a variadic parameter's type (`function(...number) -> number`).
 export const LONG_PUNCTUATION = ['->', '...'];
@@ -49,6 +49,9 @@ export class Lexer {
       } else if (PUNCTUATION.includes(char)) {
         tokens.push({ kind: 'punctuation', text: char, column });
         this.position++;
+      } else if (char === '^') {
+        // An operator until language version 5.
+        throw new SyntaxError(`Unexpected character '^' at column ${column}: use pow(x, y) for powers`);
       } else {
         throw new SyntaxError(`Unexpected character '${char}' at column ${column}`);
       }

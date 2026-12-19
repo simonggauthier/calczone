@@ -66,10 +66,10 @@ describe('highlight', () => {
 
   describe('in a result', () => {
     it('flags nothing', () => {
-      expect(tokens('<user function f(x: number) -> number = x^2>', 'value')).toEqual([
+      expect(tokens('<user function f(x: number) -> number = x % 2>', 'value')).toEqual([
         'punctuation:<', 'name:user', 'name:function', 'call:f', 'punctuation:(', 'name:x', 'punctuation::',
         'type:number', 'punctuation:)', 'punctuation:->', 'type:number', 'punctuation:=', 'name:x',
-        'punctuation:^', 'number:2', 'punctuation:>',
+        'punctuation:%', 'number:2', 'punctuation:>',
       ]);
     });
 

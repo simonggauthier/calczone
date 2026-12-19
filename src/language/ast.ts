@@ -3,7 +3,7 @@
 import type { Type, ValueType } from './types';
 
 export type UnaryOperator = '+' | '-';
-export type BinaryOperator = '+' | '-' | '*' | '/' | '%' | '^';
+export type BinaryOperator = '+' | '-' | '*' | '/' | '%';
 
 export type Expression =
   | { kind: 'number'; value: number }

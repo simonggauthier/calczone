@@ -34,12 +34,32 @@ const MIGRATIONS: Migration[] = [
     functions: [],
     variables: state.variables?.filter(({ value }) => !holdsUserFunction(value)),
   }),
+  // 4 → 5: math built-ins, and pow(x, y) replaces the `^` operator. Functions whose source uses
+  // `^`, or that have a new built-in's name, are dropped, with the results and variables holding
+  // one, and so are variables with such a name.
+  (state) => {
+    const reserved = [
+      ...['min', 'max', 'abs', 'sqrt', 'round', 'floor', 'ceil', 'trunc', 'sign', 'pow', 'exp', 'ln', 'log'],
+      ...['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'deg', 'rad', 'pi', 'e'],
+    ];
+    const dropped = (source: string) =>
+      reserved.includes(source.slice(0, source.indexOf('(')).trim()) ||
+      source.replace(/"(?:[^"\\]|\\.)*"/gs, '""').includes('^');
+    return {
+      ...state,
+      results: state.results.filter((result) => !result.ok || result.value === null || !holdsUserFunction(result.value, dropped)),
+      functions: state.functions?.filter((source) => !dropped(source)),
+      variables: state.variables?.filter(({ name, value }) => !reserved.includes(name) && !holdsUserFunction(value, dropped)),
+    };
+  },
 ];
 
-// Whether a version 3 saved value is a user function, or a list holding one.
-function holdsUserFunction(value: SavedValue): boolean {
-  if (typeof value === 'object') return value.list.some(holdsUserFunction);
-  return value.startsWith('<user function ');
+// Whether a saved value is a user function whose source `matches` (any, by default), or a list
+// holding one.
+function holdsUserFunction(value: SavedValue, matches: (source: string) => boolean = () => true): boolean {
+  if (typeof value === 'object') return value.list.some((item) => holdsUserFunction(item, matches));
+  const match = /^<user function (.*)>$/s.exec(value);
+  return match !== null && matches(match[1]);
 }
 
 // A version 2 saved value, with its functions' kinds shown, in lists too.

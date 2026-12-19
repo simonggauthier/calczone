@@ -19,28 +19,30 @@ every other type is the return type of a built-in function (`clear()` gives "no 
 chart or an image would come from the built-in that makes it). New types don't add new
 literal syntax. Functions defined in the sheet are the one exception so far: they come from a
 definition, so they declare their parameter and return types
-(`sq(x: number) -> number = x^2`), and the definition is validated against them (see phase 3).
+(`sq(x: number) -> number = pow(x, 2)`), and the definition is validated against them (see phase 3).
 
 ## Where it stands
 
 Values are numbers, strings, functions (built-in or defined in the sheet), lists and "no value"
 (`undefined`, from `clear()` / `exit()`). Done: phases 1 and 2, single-line functions with
-declared types from phase 3, strings, `title()` and lists from phase 4, and autosave from
-phase 5. Next up: standard math
-built-ins (`sqrt`, `sin`, `round`...; journal #18), then rich results, then note taking written in the language (see Open decisions for both), then
-comparisons, `if` and loops.
+declared types from phase 3, strings, `title()` and lists from phase 4, autosave from phase
+5, and the math built-ins. Next up: rich results, then note taking written in the language
+(see Open decisions for both), then comparisons, `if` and loops.
 
 ## 1. Arithmetic (done)
 
 - Number literals (`3`, `.5`, `1e3`). Values are plain floats (JS numbers).
-- `+ - * / % ^` and parentheses. `^` is right-associative and binds tighter than unary minus
-  (`-2^2 = -4`).
+- `+ - * / %` and parentheses. Unary minus binds tighter than any of them.
 - `l<n>` references to earlier results. Referencing a failed entry throws `l3 failed: ...`.
 - Calls to built-ins: `sum`, `avg`, `clear`, `exit`; later `s`/`n` (number to string and back)
   and `title` with strings. Autocomplete suggests them.
-- **Next:** standard math built-ins (`sqrt`, `sin`, `ln`, `round`, `min`, `max`, `pi`...).
-  Open: constants or calls (`pi` or `pi()`), degrees or radians. Their names become reserved,
-  so a language version bump with a migration. See journal #18.
+- **Math built-ins (done):** `abs`, `sqrt`, `round(x, digits?)`, `floor`, `ceil`, `trunc`,
+  `sign`, `min`, `max`, `pow`, `exp`, `ln`, `log(x, base?)` (base 10), trig in radians (`sin` ...
+  `atan2`) with `deg`/`rad` to convert, and `pi()`, `e()`: calls, not constants, since a
+  built-in's name alone is its function value. `pow(x, y)` replaced the `^` operator, which is
+  now a `SyntaxError` pointing to it. Language version 5, whose migration drops the saved
+  functions using `^` (with the results and variables holding one), and the functions and
+  variables with the new names. See journal #18.
 
 ## 2. Variables (done)
 
@@ -65,8 +67,8 @@ comparisons, `if` and loops.
 - **Function values (done):** a built-in named without parentheses (`title`) is a function
   value, shown and saved as `<built-in function title>`. Any name holding a function can be called
   (`l3("Budget")`, or a parameter), with the same argument checks as a direct call.
-- **Single-line functions (done):** `f(x: number) -> number = x^2 + 1`, one expression on one
-  line. The entry's value is the function, shown as `<user function f(x: number) -> number = x^2 + 1>`.
+- **Single-line functions (done):** `f(x: number) -> number = pow(x, 2) + 1`, one expression on one
+  line. The entry's value is the function, shown as `<user function f(x: number) -> number = pow(x, 2) + 1>`.
   Redefining replaces it (results holding the old one keep it). Names can't be built-ins or
   `l<n>`. Functions take any values, functions included:
   `twice(f: function(number) -> number, x: number) -> number = f(f(x))`, then `twice(sq, 3)`.
@@ -83,7 +85,7 @@ comparisons, `if` and loops.
 - Recursion works but can't stop without `if` (phase 4): it ends in a `RangeError`.
 - Only a name can be called (`sum(...)`, `l3(...)`), not any expression (`(l3)(1)`).
 - **Declared types (done):** a user function declares the type of each parameter and the type
-  it returns: `sq(x: number) -> number = x^2`; `f(x) = ...` is a `SyntaxError`. Types are
+  it returns: `sq(x: number) -> number = pow(x, 2)`; `f(x) = ...` is a `SyntaxError`. Types are
   `number`, `string`, `list`, `any` and function types, then the types built-ins define as
   they're added (a chart, an image...). A list type doesn't name its items' type, so `at()`
   returns `any`, which annotations can use too. A function type carries its signature
@@ -106,7 +108,7 @@ comparisons, `if` and loops.
 - **Later, maybe:** list types that name their items' type (`list(number)`), so `at()` needs
   no `any`.
 - **Later:** multi-line bodies, once there are statements to put in them.
-- **Maybe:** anonymous functions (`x => x^2`, `() => f2(5)`), to pass to `map` or to fix a
+- **Maybe:** anonymous functions (`x => pow(x, 2)`, `() => f2(5)`), to pass to `map` or to fix a
   function's arguments without naming a wrapper. No closures: like user functions, the body
   sees only its own parameters, so the source text describes it fully. Using an enclosing
   function's parameter in the body is a `SyntaxError` at definition. See journal #23.
@@ -144,7 +146,7 @@ comparisons, `if` and loops.
   as the console shows them (built-in function values by name), lists item by item. Variables (phase 2, values
   formatted the same way) and user functions as source (phase 3) go into `InterpreterState`.
 - **Language versioning (done):** each saved `InterpreterState` records the `language` version it
-  was written in (`LANGUAGE_VERSION`, currently 4, since user functions declare their types;
+  was written in (`LANGUAGE_VERSION`, currently 5, since `^` became `pow`;
   absent in older saves, which are 1). On
   restore, the worker runs migrations from that version up to the current one. A session from
   a newer version can't be read: it's set aside as `session-unreadable-<time>.json`, as a corrupt
