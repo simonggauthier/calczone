@@ -99,7 +99,7 @@ The full reference is `docs/language.md`. The rules for any change:
 - Keep `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true` and the strict CSP (`'self'` only, no inline, no `'unsafe-eval'`).
 - Privileged features: type in `shared/api.ts`, implement in preload, declare in `global.d.ts`; Node/OS work goes in main via `ipcMain.handle`. The sandboxed preload can only `require('electron')` (`import type` is fine).
 - Entries are interpreted, never run as JavaScript (no `eval`). They're evaluated only in the worker, so a long evaluation can't freeze the UI and Esc can stop it. The worker sends back only strings.
-- Vite config: `base: './'` (the app loads over `file://`), worker `format: 'iife'`, and a plugin that imports `*.yml` as parsed data (with the `yaml` devDependency). The worker must be created as `new Worker(new URL('./worker/eval-worker.ts', import.meta.url))` for Vite to bundle it. Vite's root is `src/renderer`, so Vitest's `test.dir` is `..` to find the tests in `src/language` too.
+- Vite config: `base: './'` (the app loads over `file://`), worker `format: 'iife'`, and a plugin that imports `*.yml` as parsed data (with the `yaml` devDependency). The worker must be created as `new Worker(new URL('./worker/eval-worker.ts', import.meta.url))` for Vite to bundle it. Vite's root is `src/renderer`, so Vitest's `test.dir` is `src/` (absolute) to find the tests in `src/language` too, and not `backend/tests`.
 - tsconfigs extend `tsconfig.base.json`: root (main/preload/shared, Node, `nodenext`, emits), `src/renderer` (DOM, noEmit), `src/renderer/worker` (WebWorker, noEmit), `src/language` (ES only, noEmit). TypeScript is v7: use `nodenext`/`bundler`, not `node10`.
 
 ## Gotchas

@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { parse } from 'yaml';
 
@@ -31,8 +32,9 @@ export default defineConfig({
   // Unit tests (npm test): *.test.ts next to the code they test, run in Node. Tests stub worker
   // globals (postMessage) with vi.stubGlobal; they're restored after each test.
   test: {
-    // All of src/, not only the root: the language's tests are in src/language.
-    dir: '..',
+    // All of src/, not only the root: the language's tests are in src/language. Absolute: a
+    // relative one isn't resolved from the root. Not backend/ (npm run test:backend needs PHP).
+    dir: fileURLToPath(new URL('./src', import.meta.url)),
     unstubGlobals: true,
   },
 });
