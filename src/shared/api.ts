@@ -45,18 +45,11 @@ export interface PairingCodeInfo {
 // `window.sync`. The network is main's: the renderer only asks.
 export interface SyncApi {
   status: () => Promise<SyncStatus>;
-  // Registers this device with a pairing code. When the server already has a session, main keeps
-  // this one aside and reloads the window with the server's.
-  connect: (server: string, code: string, deviceName: string) => Promise<void>;
-  // connect(), named after the computer, with a pairing code or, when `secret` isn't one, the
-  // server's admin token: a code for `user` (created if needed) from the admin API first.
+  // Registers this device, named after the computer, with a pairing code or, when `secret` isn't
+  // one, the server's admin token: a code for `user` (created if needed) from the admin API first.
+  // When the server already has a session, main keeps this one aside and reloads the window with
+  // the server's.
   pair: (server: string, user: string, secret: string) => Promise<void>;
-  // A code for another device to join with.
-  createPairingCode: () => Promise<PairingCodeInfo>;
-  // Revokes this device on the server (if reachable) and forgets it here.
-  disconnect: () => Promise<void>;
   // Calls `listener` with every status change; returns a function that stops it.
   onStatus: (listener: (status: SyncStatus) => void) => () => void;
-  // File > Sync… was chosen.
-  onOpen: (listener: () => void) => () => void;
 }

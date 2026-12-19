@@ -67,7 +67,7 @@ app.whenReady().then(() => {
   const template: Electron.MenuItemConstructorOptions[] = [
     {
       label: 'File',
-      submenu: [{ label: 'Sync…', click: () => broadcast('sync:open') }, { type: 'separator' }, { label: 'Exit', role: 'quit' }],
+      submenu: [{ label: 'Exit', role: 'quit' }],
     },
   ];
   // Dev-only: reload and DevTools, hidden in packaged builds.
@@ -100,27 +100,16 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('sync:status', () => sync.status());
-  ipcMain.handle('sync:connect', (event, server: unknown, code: unknown, deviceName: unknown) =>
-    forPage(async () => {
-      if (typeof server !== 'string' || typeof code !== 'string' || typeof deviceName !== 'string') {
-        throw new TypeError('connect takes three strings');
-      }
-      const { reload } = await sync.connect(server, code, deviceName.trim() || os.hostname());
-      // The server had a session: the page loads it (and its own was kept aside).
-      if (reload) BrowserWindow.fromWebContents(event.sender)?.reload();
-    }),
-  );
   ipcMain.handle('sync:pair', (event, server: unknown, user: unknown, secret: unknown) =>
     forPage(async () => {
       if (typeof server !== 'string' || typeof user !== 'string' || typeof secret !== 'string') {
         throw new TypeError('pair takes three strings');
       }
       const { reload } = await sync.pair(server, user, secret, os.hostname());
+      // The server had a session: the page loads it (and its own was kept aside).
       if (reload) BrowserWindow.fromWebContents(event.sender)?.reload();
     }),
   );
-  ipcMain.handle('sync:pairing-code', () => forPage(() => sync.createPairingCode()));
-  ipcMain.handle('sync:disconnect', () => forPage(() => sync.disconnect()));
 
   // A last push before quitting, after the page's own last save (windows close first). app.quit()
   // again would be ignored once quitting was prevented: exit() ends it, with nothing left open.

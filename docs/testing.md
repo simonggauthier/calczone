@@ -44,8 +44,8 @@ outside it toggles `checked` without firing `change`.
   until `release()` (for Esc, Ctrl+L mid-run).
 - Stub what the preload provides (`window.app`, `window.session`, `window.sync`). For
   `window.sync`, `FakeSync` (`test-ui.ts`): its methods are `vi.fn`s, `emit(status)` sends a
-  status as main would, `open()` is File > Sync…. `sync-ui.test.ts` covers the indicator and the
-  dialog.
+  status as main would. `sync-indicator.test.ts` covers the indicator, `sheet-console.test.ts`
+  `pair()`.
 - Avoid built-in names for variables (`n`, `s`): assigning them is an error.
 - Don't press Esc to dismiss suggestions unconditionally: with an entry running, Esc stops it.
 
@@ -80,8 +80,8 @@ screenshots of the sync UI along the way.
 - `e2e/app-driver.ts`'s `App` launches Electron with `CALCZONE_USER_DATA` set to a temp folder
   (never the dev session) and drives the page over CDP with Node's `WebSocket` (`enter`,
   `enterAndWait`, `lines`, `tabTitles`, `errors`, `waitForExit`, `screenshot`; `kill` ends only
-  its own process tree). For sync: `syncConnect(server, code, name)` fills the dialog,
-  `closeSyncDialog` (the modal dialog blocks typing), `syncState`, `waitForSync(indicatorText)`.
+  its own process tree). For sync: `syncConnect(server, code)` calls `window.sync.pair` with a
+  server of its own, `syncState`, `waitForSync(indicatorText)`.
 - Not in `npm test` or the pre-commit hook (needs a build, opens windows for a few seconds). Run it
   after changing main, preload, the session, sync, the CSP or the build.
 - Occasionally Vitest fails to collect it (`failed to find the runner`, no tests run): not

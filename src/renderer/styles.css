@@ -371,7 +371,7 @@ body {
   opacity: 0.6;
 }
 
-/* Sync (sync-ui.ts): the indicator at the right of the top bar, and its dialog. */
+/* Sync (sync-indicator.ts): the status at the right of the top bar; details in its tooltip. */
 .sync-indicator {
   flex: none;
   align-self: center;
@@ -379,13 +379,9 @@ body {
   padding: 2px 8px;
   font: inherit;
   font-size: 0.85em;
-  border: none;
-  border-radius: 4px;
-  background: none;
-  color: inherit;
   opacity: 0.65;
   white-space: nowrap;
-  cursor: pointer;
+  cursor: default;
 }
 
 .sync-indicator.sync-offline,
@@ -397,81 +393,4 @@ body {
 .sync-indicator.sync-attention {
   opacity: 1;
   color: light-dark(#a1260d, #f48771);
-}
-
-.sync-dialog {
-  width: min(32rem, 90vw);
-  padding: 16px 20px;
-  font-size: 0.85rem;
-  border: 1px solid color-mix(in srgb, CanvasText 25%, transparent);
-  border-radius: 8px;
-  background: Canvas;
-  color: CanvasText;
-}
-
-.sync-dialog::backdrop {
-  background: color-mix(in srgb, Canvas 40%, transparent);
-}
-
-.sync-heading {
-  margin: 0 0 12px;
-  font-size: 1.1em;
-}
-
-.sync-dialog p {
-  margin: 8px 0;
-}
-
-.sync-field {
-  display: grid;
-  gap: 2px;
-  margin-bottom: 10px;
-}
-
-.sync-field input {
-  font: inherit;
-  padding: 4px 6px;
-}
-
-.sync-facts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 12px;
-  margin: 0;
-}
-
-.sync-facts dt {
-  opacity: 0.65;
-}
-
-.sync-facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.sync-code {
-  font-size: 1.2em;
-  letter-spacing: 0.05em;
-  user-select: all;
-}
-
-.sync-message,
-.sync-error {
-  color: light-dark(#a1260d, #f48771);
-}
-
-.sync-notice {
-  opacity: 0.8;
-}
-
-.sync-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-.sync-buttons button {
-  font: inherit;
-  padding: 4px 12px;
 }

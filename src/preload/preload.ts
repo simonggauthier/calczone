@@ -36,12 +36,8 @@ function listen<T extends unknown[]>(channel: string, listener: (...args: T) => 
 
 const syncApi: SyncApi = {
   status: () => ipcRenderer.invoke('sync:status'),
-  connect: (server, code, deviceName) => ipcRenderer.invoke('sync:connect', server, code, deviceName),
   pair: (server, user, secret) => ipcRenderer.invoke('sync:pair', server, user, secret),
-  createPairingCode: () => ipcRenderer.invoke('sync:pairing-code'),
-  disconnect: () => ipcRenderer.invoke('sync:disconnect'),
   onStatus: (listener) => listen('sync:status', listener),
-  onOpen: (listener) => listen('sync:open', listener),
 };
 
 contextBridge.exposeInMainWorld('sync', syncApi);

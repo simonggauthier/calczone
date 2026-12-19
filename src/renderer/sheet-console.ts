@@ -4,8 +4,14 @@ import { highlightedNodes } from './highlight';
 import { InputHistory } from './input-history';
 import type { ConsoleState } from './session';
 import { SheetEvaluator } from './sheet-evaluator';
-import { errorText } from './sync-ui';
 import defaults from '../shared/defaults.json';
+
+// The message of an error from window.sync, without the IPC prefix Electron adds
+// ("Error invoking remote method 'sync:pair': Error: ...").
+function errorText(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.replace(/^Error invoking remote method '[^']*': /, '').replace(/^\w*Error: /, '');
+}
 
 // One sheet's console: the output log above an input where the user types entries.
 // Connects the parts: entries go to the SheetEvaluator, what it reports goes to the

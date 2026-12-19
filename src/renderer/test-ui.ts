@@ -123,32 +123,18 @@ export class ConsoleDriver {
 export class FakeSync implements SyncApi {
   current: SyncStatus = { state: 'off' };
   private readonly statusListeners = new Set<(status: SyncStatus) => void>();
-  private readonly openListeners = new Set<() => void>();
 
   status = vi.fn(async () => this.current);
-  connect = vi.fn(async (_server: string, _code: string, _deviceName: string) => {});
   pair = vi.fn(async (_server: string, _user: string, _secret: string) => {});
-  createPairingCode = vi.fn(async () => ({ code: 'ABCDE-FGHJK', expiresAt: Date.UTC(2026, 0, 1, 12, 30) }));
-  disconnect = vi.fn(async () => {});
 
   onStatus(listener: (status: SyncStatus) => void): () => void {
     this.statusListeners.add(listener);
     return () => this.statusListeners.delete(listener);
   }
 
-  onOpen(listener: () => void): () => void {
-    this.openListeners.add(listener);
-    return () => this.openListeners.delete(listener);
-  }
-
   // Main sends a status.
   emit(status: SyncStatus): void {
     this.current = status;
     for (const listener of this.statusListeners) listener(status);
-  }
-
-  // File > Sync… was chosen.
-  open(): void {
-    for (const listener of this.openListeners) listener();
   }
 }

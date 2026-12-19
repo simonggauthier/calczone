@@ -194,14 +194,6 @@ describe('shortcuts', () => {
 });
 
 describe('sync', () => {
-  it('File > Sync… opens the sync dialog', async () => {
-    await start(null);
-    const dialog = document.querySelector('dialog.sync-dialog') as HTMLDialogElement;
-    expect(dialog.open).toBe(false);
-    (window.sync as FakeSync).open();
-    expect(dialog.open).toBe(true);
-  });
-
   it('shows the indicator in the top bar once connected', async () => {
     await start(null);
     const indicator = document.querySelector('#top-bar > .sync-indicator') as HTMLElement;

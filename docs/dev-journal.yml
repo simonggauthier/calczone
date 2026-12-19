@@ -137,13 +137,21 @@
         (gauthier.app, simon); the device is named after the computer. The secret is masked in
         the entry and the history, which are saved and synced; the outcome is logged after the
         entry. Language version 6 (`pair` is reserved).
+    - id: 85
+      title: No Sync menu item nor dialog, pair() instead
+      done: true
+      notes: >
+        From Simon. File > Sync… and its dialog (connect, add a device, disconnect) are gone;
+        connecting is pair()'s (#84). The top bar's indicator stays, as a status: where sync
+        stands, with why it's offline or stopped and any notice in its tooltip. The app has no
+        way to disconnect or to give another device a code for now (SessionSync still can).
     - id: 81
       title: A menu item to load the session from the server now
       notes: >
         Priority (from Simon's todo). Takes the server's session right away, without waiting
         for a launch: like connecting (#71), keep the local one as
         `session-before-sync-<time>.json`, drop the page's saves and reload the window. Under
-        File, beside Sync…, disabled while sync is off. Open: ask first when the local session
+        File (Sync… is gone, #85), or a built-in like pair()? Disabled while sync is off. Open: ask first when the local session
         has changes the server doesn't have? What if the server's is from a newer language (it's
         never taken)? Also a "push now"?
     - id: 1

@@ -55,10 +55,9 @@ it('a session follows its user to another device, and back', async () => {
   let a = await launch(folderA);
   await a.enterAndWait('title("shared")', 2);
   await a.enterAndWait('a = 7', 2);
-  await a.syncConnect(server.url, server.pairingCode('e2e'), 'device A');
+  await a.syncConnect(server.url, server.pairingCode('e2e'));
   await a.waitForSync('Synced');
   await screenshot(a, 'a-connected');
-  await a.closeSyncDialog();
   expect(await a.enterAndWait('b = a * 6', 2)).toEqual(['b = a * 6', 'l3 ← 42']);
   await quit(a); // pushed on quit, before the 5 s debounce
 
@@ -69,14 +68,9 @@ it('a session follows its user to another device, and back', async () => {
   await b.enterAndWait('c = 1', 2);
   const sessionB = path.join(folderB, 'session.json');
   await waitFor('B\'s own session saved', async () => (fs.existsSync(sessionB) && fs.readFileSync(sessionB, 'utf8').includes('c = 1') ? true : undefined));
-  if (process.env.CALCZONE_E2E_SCREENSHOTS) {
-    await b.evaluate(`document.querySelector('.sync-indicator').click()`);
-    await screenshot(b, 'b-connect-form');
-  }
-  await b.syncConnect(server.url, server.pairingCode('e2e'), 'device B');
+  await b.syncConnect(server.url, server.pairingCode('e2e'));
   await waitFor('A\'s session on B', async () => ((await b.tabTitles()).includes('shared') ? true : undefined));
   await b.waitForSync('Synced');
-  await b.closeSyncDialog();
   // Then A's exit(), and its result if it arrived before the quit.
   expect((await b.lines()).slice(0, 7)).toEqual(['title("shared")', 'l1 ← "shared"', 'a = 7', 'l2 ← 7', 'b = a * 6', 'l3 ← 42', 'exit()']);
   const aside = fs.readdirSync(folderB).find((file) => file.startsWith('session-before-sync-'));
@@ -91,7 +85,6 @@ it('a session follows its user to another device, and back', async () => {
   a = await launch(folderA);
   await a.waitForSync('Synced');
   expect(await a.lines()).toContain(result);
-  await a.evaluate(`document.querySelector('.sync-indicator').click()`);
-  await screenshot(a, 'a-dialog');
+  await screenshot(a, 'a-synced-again');
   expect(a.errors).toEqual([]);
 });

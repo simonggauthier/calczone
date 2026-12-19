@@ -180,32 +180,21 @@ export class App {
     });
   }
 
-  // Opens the sync dialog as a click on the indicator does (File > Sync… is a native menu, out of
-  // the page's reach), fills its connect form and clicks Connect.
-  async syncConnect(server: string, code: string, deviceName: string): Promise<void> {
-    await this.evaluate(`(() => {
-      document.querySelector('.sync-indicator').click();
-      const inputs = document.querySelectorAll('.sync-dialog input');
-      ${JSON.stringify([server, code, deviceName])}.forEach((value, i) => { inputs[i].value = value; });
-      document.querySelector('.sync-connect').click();
-    })()`);
+  // Pairs with a pairing code, as pair() in a sheet does but with `server` rather than the app's
+  // default one. A failure is kept for waitForSync to throw.
+  async syncConnect(server: string, code: string): Promise<void> {
+    await this.evaluate(`void window.sync.pair(${JSON.stringify(server)}, 'e2e', ${JSON.stringify(code)}).catch((error) => { window.syncError = String(error); })`);
   }
 
-  // Closes the sync dialog, which as a modal keeps the sheet from being typed into.
-  async closeSyncDialog(): Promise<void> {
-    await this.evaluate(`document.querySelector('.sync-dialog').close()`);
-  }
-
-  // What the sync indicator says ('' while hidden), and the dialog's error and notice, if shown.
-  async syncState(): Promise<{ indicator: string; error: string | null; notice: string | null }> {
+  // What the sync indicator says ('' while hidden), and syncConnect's error, if any.
+  async syncState(): Promise<{ indicator: string; error: string | null }> {
     return this.evaluate(`({
       indicator: document.querySelector('.sync-indicator')?.hidden ? '' : document.querySelector('.sync-indicator')?.textContent ?? '',
-      error: document.querySelector('.sync-error')?.textContent ?? null,
-      notice: document.querySelector('.sync-notice')?.textContent ?? null,
+      error: window.syncError ?? null,
     })`);
   }
 
-  // Waits until the sync indicator says `text`; throws with the dialog's error otherwise.
+  // Waits until the sync indicator says `text`; throws with syncConnect's error otherwise.
   async waitForSync(text: string, timeout = 10_000): Promise<void> {
     await waitFor(
       `the sync indicator to say ${text}`,

@@ -14,8 +14,9 @@ php -S localhost:8080 backend/public/index.php     # index.php is the router scr
 php backend/bin/admin.php user:add simon            # prints a pairing code for the first device
 ```
 
-In calczone: File > Sync…, server `http://localhost:8080`, and the code. The app refuses plain
-`http` for anything but localhost.
+In calczone, `pair("<code>")` in a sheet, after setting `syncServer` in `src/shared/defaults.json`
+to `http://localhost:8080` (it pairs only with that server). The app refuses plain `http` for
+anything but localhost.
 
 Settings (`config.php`), from environment variables:
 
@@ -76,7 +77,7 @@ Setup, once:
    `AllowOverride None`).
 4. Check the code can't be read: `curl https://example.com/calczone/config.php` and
    `.../src/Api.php` must give that same JSON `404`, not PHP source.
-5. Get the first pairing code (admin API, below), and connect calczone with File > Sync….
+5. In calczone, `pair("<admin token>")` in a sheet gets a code from the admin API and connects.
 
 Changing the token: change the secret and run the workflow again.
 
@@ -112,7 +113,8 @@ php backend/bin/admin.php device:revoke <id>    revokes a device
 
 Each device has its own ECDSA P-256 key pair, made by the app. The private key never leaves the
 device (stored encrypted with Electron's safeStorage); the server keeps only public keys. A device
-joins with a one-time pairing code, from the admin CLI or API, or from one of the user's devices, valid 15
+joins with a one-time pairing code, from the admin CLI or API, or from one of the user's devices
+(`POST /v1/pairing-codes`, which the app no longer asks for), valid 15
 minutes and stored only as a hash.
 
 Every request but registering a device is signed, with these headers:
