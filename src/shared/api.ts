@@ -22,3 +22,38 @@ export interface SessionApi {
   // from a newer calczone) isn't overwritten.
   setAside: () => Promise<void>;
 }
+
+// Where syncing with the server stands (main's SessionSync).
+export interface SyncStatus {
+  // off: not connected. synced: the server has this session. pending: changes not pushed yet.
+  // syncing: pushing. offline: the server can't be reached; retrying. attention: syncing has
+  // stopped until something is done (`message` says what).
+  state: 'off' | 'synced' | 'pending' | 'syncing' | 'offline' | 'attention';
+  server?: string;
+  deviceName?: string;
+  message?: string; // why offline or attention
+  notice?: string; // something to know, until the app quits: a conflict's copy, say
+  lastSyncedAt?: number; // ms
+}
+
+export interface PairingCodeInfo {
+  code: string;
+  expiresAt: number; // ms
+}
+
+// Syncing the session with a calczone server (backend/), exposed to the renderer as
+// `window.sync`. The network is main's: the renderer only asks.
+export interface SyncApi {
+  status: () => Promise<SyncStatus>;
+  // Registers this device with a pairing code. When the server already has a session, main keeps
+  // this one aside and reloads the window with the server's.
+  connect: (server: string, code: string, deviceName: string) => Promise<void>;
+  // A code for another device to join with.
+  createPairingCode: () => Promise<PairingCodeInfo>;
+  // Revokes this device on the server (if reachable) and forgets it here.
+  disconnect: () => Promise<void>;
+  // Calls `listener` with every status change; returns a function that stops it.
+  onStatus: (listener: (status: SyncStatus) => void) => () => void;
+  // File > Sync… was chosen.
+  onOpen: (listener: () => void) => () => void;
+}

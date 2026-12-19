@@ -99,10 +99,13 @@
             the API. Tested by `npm run test:backend` (php -S on a temp database).
         - id: 76
           title: Sync in main
+          done: true
           notes: >
             session-store.ts (out of main.ts), the device key, a signed API client, and
             SessionSync: launch decision, debounced pushes, conflicts, newer language, offline
-            retries, connect, a last push on quit. Unit-tested without Electron.
+            retries, connect, a last push on quit. Unit-tested without Electron. The local
+            session counts as changed when its hash differs from the one at the base revision
+            (sync.json), not by a flag: the page saves on every unload, changed or not.
         - id: 77
           title: The sync dialog and status indicator
           notes: >

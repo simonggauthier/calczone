@@ -10,6 +10,8 @@ directories:
 files:
   - dist/**/*
   - "!dist/**/*.map"
+  # Main's unit tests, compiled with it.
+  - "!dist/**/*.test.js"
   - package.json
 
 win:
