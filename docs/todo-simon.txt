@@ -1,1 +1,3 @@
-- Add a toggle in the journal tab to hide completed tasks, on by default
+- Add a toggle in the journal tab to hide completed tasks, on by default, top priority
+- add a menu option to load the session from server now, top priority
+- add a "bashrc" like file common to all tabs in a session (late priority, some kind of editor needs to be implemented)

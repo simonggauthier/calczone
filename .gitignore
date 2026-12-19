@@ -22,3 +22,6 @@ Thumbs.db
 !.vscode/launch.json
 !.vscode/tasks.json
 .idea/
+
+# The sync backend's local database
+backend/data/

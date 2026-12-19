@@ -1,0 +1,13 @@
+{
+  // The backend's tests (Node, run by Vitest, which bundles them). They use the app's sync client.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "rootDir": "../..",
+    "noEmit": true
+  },
+  "include": ["."]
+}

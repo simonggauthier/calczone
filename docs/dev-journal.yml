@@ -75,12 +75,43 @@
       title: Save sessions through a PHP API (a backend subproject)
       notes: >
         Priority. A backend subproject in PHP that stores sessions, so they aren't only in the
-        local session.json. Requests go through main (ipcMain.handle), not the sandboxed
-        renderer, and the CSP stays 'self'. Open: where the subproject lives (a `backend/`
-        folder in this repo?) and where it's hosted; authentication; whether the server replaces
-        the local file or syncs with it (offline use, conflicts between two machines); the API
-        (one session per user, or named sessions, #7); and a server holding a newer language's
-        session.
+        local session.json. Requests go through main, not the sandboxed renderer, and the CSP
+        stays 'self'. Decided: `backend/` in this repo, plain PHP 8.1+ with no framework or
+        Composer, run locally with `php -S` for now and deployable to any PHP host later;
+        SQLite through PDO. Sync, local first: the app keeps working from session.json
+        (offline too), pushes each save in the background, and on launch takes the server's
+        copy when it's newer and the local one has no unpushed changes. Auth by a key pair per
+        device (ECDSA P-256; sodium isn't enabled in this PHP, Ed25519 in openssl needs 8.4):
+        main keeps the private key encrypted with safeStorage and signs every request; the
+        server stores public keys only. A device joins with a one-time pairing code from the
+        admin CLI or from a connected device, and can be revoked. One session per user
+        (/v1/sessions/default), shaped for named sessions (#7). A conflict keeps this device's
+        session and saves the server's copy locally first (session-server-<time>.json); a
+        session on the server from a newer language is never taken nor overwritten, and sync
+        pauses until calczone is updated. Plain http only for localhost.
+      tasks:
+        - id: 75
+          title: The PHP backend (backend/)
+          done: true
+          notes: >
+            Front controller, schema, signature checks (time window, nonces), pairing codes and
+            devices, sessions with revision and language checks, an admin CLI, a README with
+            the API. Tested by `npm run test:backend` (php -S on a temp database).
+        - id: 76
+          title: Sync in main
+          notes: >
+            session-store.ts (out of main.ts), the device key, a signed API client, and
+            SessionSync: launch decision, debounced pushes, conflicts, newer language, offline
+            retries, connect, a last push on quit. Unit-tested without Electron.
+        - id: 77
+          title: The sync dialog and status indicator
+          notes: >
+            window.sync (SyncApi), a <dialog> to connect, add a device or disconnect, opened
+            from File > Sync… or the indicator at the right of the tab bar.
+        - id: 78
+          title: End-to-end test of two devices syncing
+        - id: 79
+          title: Docs for sync and the backend
     - id: 1
       title: Better-looking tabs (cosmetic UI)
       done: true
