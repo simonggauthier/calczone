@@ -1,5 +1,6 @@
 import { Autocomplete } from './autocomplete';
 import { ConsoleOutput } from './console-output';
+import { highlightedNodes } from './highlight';
 import { InputHistory } from './input-history';
 import type { ConsoleState } from './session';
 import { SheetEvaluator } from './sheet-evaluator';
@@ -11,6 +12,8 @@ export class SheetConsole {
   readonly element = document.createElement('div');
   private readonly prompt = document.createElement('span');
   private readonly input = document.createElement('textarea');
+  // The input's text highlighted, under the textarea, whose own text is transparent.
+  private readonly inputHighlight = document.createElement('div');
   private readonly output = new ConsoleOutput();
   private readonly history: InputHistory;
   private readonly autocomplete: Autocomplete;
@@ -34,11 +37,19 @@ export class SheetConsole {
     this.input.rows = 1;
     this.input.spellcheck = false;
     this.input.setAttribute('aria-label', 'Expression');
-    this.autocomplete = new Autocomplete(this.input, `${id}-suggestions`);
+    this.autocomplete = new Autocomplete(this.input, `${id}-suggestions`, () => {
+      this.showDraft();
+      this.onChange();
+    });
+    this.inputHighlight.className = 'console-input-highlight';
+    this.inputHighlight.setAttribute('aria-hidden', 'true');
 
+    const editor = document.createElement('div');
+    editor.className = 'console-editor';
+    editor.append(this.inputHighlight, this.input);
     const inputRow = document.createElement('div');
     inputRow.className = 'console-input-row';
-    inputRow.append(this.prompt, this.input, this.autocomplete.element);
+    inputRow.append(this.prompt, editor, this.autocomplete.element);
     this.element.append(this.output.element, inputRow);
 
     this.evaluator = new SheetEvaluator(
@@ -64,8 +75,15 @@ export class SheetConsole {
       this.output.restore(saved.output);
       this.input.value = saved.draft;
     }
+    this.showDraft();
 
-    this.input.addEventListener('input', this.onChange);
+    this.input.addEventListener('input', () => {
+      this.showDraft();
+      this.onChange();
+    });
+    this.input.addEventListener('scroll', () => {
+      this.inputHighlight.scrollTop = this.input.scrollTop;
+    });
     this.input.addEventListener('keydown', (e) => {
       const action = this.keyAction(e);
       if (action) {
@@ -133,6 +151,7 @@ export class SheetConsole {
     if (!code.trim()) return;
     this.history.push(code);
     this.input.value = '';
+    this.showDraft();
     this.output.appendEntry(code);
     this.evaluator.run(code);
     this.onChange();
@@ -144,7 +163,15 @@ export class SheetConsole {
     this.input.value = text;
     this.input.setSelectionRange(text.length, text.length);
     this.autocomplete.hide();
+    this.showDraft();
     this.onChange();
+  }
+
+  // Shows the input's text, highlighted, under it. The trailing space gives a final empty line
+  // (after Shift+Enter) a line box, as the textarea has one.
+  private showDraft(): void {
+    this.inputHighlight.replaceChildren(...highlightedNodes(this.input.value, 'draft'), ' ');
+    this.inputHighlight.scrollTop = this.input.scrollTop;
   }
 
   // Ctrl+L or clear(): empties the output and deletes the `l<n>` results.

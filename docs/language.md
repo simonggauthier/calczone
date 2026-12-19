@@ -111,6 +111,17 @@ and saved as `<built-in function title>`. Every operator and built-in argument r
 - Esc terminates and restarts the worker: results reset, functions and variables kept, numbering
   continues.
 
+## Syntax highlighting
+
+The renderer highlights the input, entries and successful results (`highlight.ts`) with the
+Lexer's own patterns (`NUMBER`, `IDENTIFIER`, `PUNCTUATION`, `LONG_PUNCTUATION`, exported from
+`worker/lexer.ts`), so new punctuation is highlighted without flagging it. It never throws:
+numbers, strings, names, calls (a name before `(`) and types (after `:` or `->`, and inside a
+function type's parentheses). It flags an unexpected character and a `)` with no `(`; in a
+submitted entry also an unclosed `(` and an unterminated string; nothing in a result. A new
+token kind (a keyword, a comment) needs a case there too. Text over 10,000 characters is shown
+plain.
+
 ## Adding a built-in
 
 Add an entry `{ name, params, returns, call }` to `sheetGlobals` in `worker/sheet-globals.ts`.

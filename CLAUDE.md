@@ -55,6 +55,7 @@ src/renderer/                    bundled by Vite (vite.config.mts), one class pe
   console-output.ts              ConsoleOutput: the output log
   input-history.ts               InputHistory: Up/Down history (no DOM)
   autocomplete.ts                Autocomplete: suggestion list for built-ins, functions and variables
+  highlight.ts                   syntax highlighting (input, entries, results), from the lexer's patterns
   messages.ts                    renderer <-> worker message types
   language.ts                    LANGUAGE_VERSION, saved with each sheet's interpreter state
   test-worker.ts                 InProcessWorker: the real worker run in-process, for DOM tests

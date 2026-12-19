@@ -5,12 +5,13 @@ export type Token =
   // `text` is the literal as written, quotes and escapes included; `value` is what it stands for.
   | { kind: 'string'; text: string; value: string; column: number };
 
+// Also used by the renderer's syntax highlighting (highlight.ts).
 export const NUMBER = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
-const IDENTIFIER = /[A-Za-z_]\w*/y;
-const PUNCTUATION = '+-*/%^(),=:?';
+export const IDENTIFIER = /[A-Za-z_]\w*/y;
+export const PUNCTUATION = '+-*/%^(),=:?';
 // Punctuation of more than one character, read before the single ones: a definition's return
 // type (`-> number`) and a variadic parameter's type (`function(...number) -> number`).
-const LONG_PUNCTUATION = ['->', '...'];
+export const LONG_PUNCTUATION = ['->', '...'];
 
 // String escapes: JSON's, which is how results show strings, so a shown string can be typed
 // back in. Plus `\uXXXX`.

@@ -1,3 +1,4 @@
+import { highlightedNodes } from './highlight';
 import type { LogLevel } from './messages';
 import type { OutputLine } from './session';
 
@@ -67,7 +68,10 @@ function render(line: OutputLine): HTMLElement {
     labelElement.textContent = `${line.label} ← `;
     element.append(labelElement);
   }
-  element.append(line.text);
+  // Entries and results are highlighted; errors, logs and notices aren't code.
+  if (line.kind === 'entry') element.append(...highlightedNodes(line.text, 'entry'));
+  else if (line.kind === 'result' && line.ok) element.append(...highlightedNodes(line.text, 'value'));
+  else element.append(line.text);
   return element;
 }
 

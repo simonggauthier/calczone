@@ -13,10 +13,16 @@
   items:
     - id: 22
       title: Syntax highlighting in the input and output
+      done: true
       notes: >
-        Priority. Colour numbers, strings, names and operators. The renderer would need its own
-        copy of the lexer (or the worker sends back token spans). Also flag unbalanced
-        parentheses. Moved from AI suggestions.
+        Numbers, strings, names, calls (a name before `(`) and types in annotations, in VS
+        Code's default colours for light and dark. highlight.ts in the renderer, a tolerant scan
+        with the Lexer's own patterns, so no worker round trip. The input is a textarea with
+        transparent text over a highlighted copy that wraps and scrolls with it. In the output,
+        entries and successful results; not errors or logs. Mistakes get a red wavy underline:
+        in the input only what typing more can't fix (an unexpected character, a `)` with no
+        `(`); in a submitted entry also an unclosed `(` and an unterminated string. Text over
+        10,000 characters (a long list) is shown plain. Moved from AI suggestions.
     - id: 71
       title: Save sessions through a PHP API (a backend subproject)
       notes: >

@@ -4,7 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { TabStrip } from './tabs';
-import { resetPage, sheet, type ConsoleDriver } from './test-ui';
+import { highlights, resetPage, sheet, type ConsoleDriver } from './test-ui';
 import { InProcessWorker } from './test-worker';
 
 let console_: ConsoleDriver;
@@ -199,6 +199,59 @@ describe('suggestions', () => {
     console_.type('su');
     console_.press('Escape');
     expect(console_.suggestions()).toEqual([]);
+  });
+});
+
+describe('syntax highlighting', () => {
+  it('highlights the input as it is typed, flagging only what typing more cannot fix', () => {
+    console_.type('sum(1, "a');
+    expect(highlights(console_.inputHighlight)).toEqual(['call:sum', 'number:1', 'string:"a']);
+    console_.type('") ) #');
+    expect(highlights(console_.inputHighlight)).toEqual([
+      'call:sum', 'number:1', 'string:"a"', 'punctuation:)!', 'punctuation:#!',
+    ]);
+    // The copy holds the same text, plus a space giving a final empty line its height.
+    expect(console_.inputHighlight.textContent).toBe(`${console_.input.value} `);
+  });
+
+  it('follows the input when its text changes without typing', async () => {
+    console_.enter('total = 3');
+    await console_.waitForLines(2);
+    expect(console_.inputHighlight.textContent).toBe(' '); // cleared on Enter
+
+    console_.press('ArrowUp'); // the history
+    expect(highlights(console_.inputHighlight)).toEqual(['name:total', 'number:3']);
+
+    console_.input.value = '';
+    console_.type('su');
+    onChange.mockClear();
+    console_.press('Tab'); // a suggestion
+    expect(highlights(console_.inputHighlight)).toEqual(['call:sum']);
+    expect(onChange).toHaveBeenCalled(); // the draft is saved too
+  });
+
+  it('highlights entries and results in the output, not errors', async () => {
+    console_.enter('sq(x: number) -> number = x^2');
+    await console_.waitForLines(2);
+    console_.enter('sum((1)');
+    await console_.waitForLines(4);
+    console_.enter('list(sq(2), "a")');
+    await console_.waitForLines(6);
+    const [definition, defined, unclosed, error, call, result] = console_.lineElements();
+    expect(highlights(definition)).toEqual(['call:sq', 'name:x', 'type:number', 'type:number', 'name:x', 'number:2']);
+    expect(highlights(defined)).toEqual(['name:user', 'name:function', 'call:sq', 'name:x', 'type:number', 'type:number', 'name:x', 'number:2']);
+    expect(highlights(unclosed)).toEqual(['call:sum', 'punctuation:(!', 'number:1']);
+    expect(highlights(error)).toEqual([]);
+    expect(highlights(call)).toEqual(['call:list', 'call:sq', 'number:2', 'string:"a"']);
+    expect(highlights(result)).toEqual(['call:list', 'number:4', 'string:"a"']);
+    expect(result.textContent).toBe('l3 ← list(4, "a")');
+  });
+
+  it('shows very long text plain', async () => {
+    console_.enter('range(10000)');
+    await console_.waitForLines(2);
+    expect(highlights(console_.lineElements()[1])).toEqual([]);
+    expect(console_.lines()[1]).toMatch(/^l1 ← list\(0, 1, 2, .*, 9999\)$/);
   });
 });
 

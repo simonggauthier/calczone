@@ -246,17 +246,80 @@ body {
   opacity: 0.5;
 }
 
-.console-input {
+/* The input is a textarea with transparent text over its highlighted copy
+   (.console-input-highlight), which must wrap and scroll exactly as it does: same font, padding,
+   wrapping and scrollbar gutter. The textarea sizes the pair; the copy fills its box. */
+.console-editor {
+  position: relative;
+  display: flex;
   flex: 1;
+  min-width: 0;
+}
+
+.console-input,
+.console-input-highlight {
   font: inherit;
+  tab-size: 4;
   padding: 2px 0;
+  margin: 0;
   border: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.console-input {
+  position: relative; /* paints over the absolutely positioned copy */
+  flex: 1;
+  min-width: 0;
   outline: none;
   resize: none;
   background: none;
-  color: inherit;
+  color: transparent;
+  caret-color: CanvasText;
   field-sizing: content;
   max-height: 40vh;
+}
+
+.console-input::selection {
+  color: transparent;
+  background: color-mix(in srgb, Highlight 40%, transparent);
+}
+
+.console-input-highlight {
+  position: absolute;
+  inset: 0;
+  overflow-y: hidden;
+  pointer-events: none;
+}
+
+/* Syntax highlighting, in the input and the output: VS Code's default colours. */
+.hl-number {
+  color: light-dark(#098658, #b5cea8);
+}
+
+.hl-string {
+  color: light-dark(#a31515, #ce9178);
+}
+
+.hl-name {
+  color: light-dark(#001080, #9cdcfe);
+}
+
+.hl-call {
+  color: light-dark(#795e26, #dcdcaa);
+}
+
+.hl-type {
+  color: light-dark(#267f99, #4ec9b0);
+}
+
+/* A mistake: an unexpected character, an unbalanced parenthesis, an unterminated string. */
+.hl-error {
+  text-decoration: wavy underline #d33;
+  text-decoration-skip-ink: none;
 }
 
 /* Autocomplete list for sheet names (functions and variables), shown above the input. */

@@ -7,7 +7,7 @@ end-to-end smoke test. Tests are `*.test.ts` next to the code, typechecked with 
 
 They cover the language, saving and migrating interpreter states, the worker's messages, and the
 renderer's DOM-free parts (`parseSession`, `parseJournal`, which also checks the real journal,
-`InputHistory`).
+`InputHistory`, `highlight`).
 
 - The language: `interpreter.test.ts`, tables of entries and what the console shows, via
   `TestSheet` in `worker/test-sheet.ts`. Add cases with every language change.
@@ -21,8 +21,9 @@ A file starting `// @vitest-environment happy-dom` builds the renderer classes o
 with every UI change.
 
 - `test-ui.ts` drives them as the user does: `sheet()` is the active console's `ConsoleDriver`
-  (`enter`, `type`, `press`, `lines`, `waitForLines`, `suggestions`), plus `tabTitles`,
-  `activeTitle`, `clickTab`.
+  (`enter`, `type`, `press`, `lines`, `lineElements`, `waitForLines`, `suggestions`,
+  `inputHighlight`), plus `tabTitles`, `activeTitle`, `clickTab`, and `highlights(element)` (its
+  highlighted tokens as `kind:text`).
 - `vi.stubGlobal('Worker', InProcessWorker)` (`test-worker.ts`) runs the real `eval-worker.ts`
   in-process, asynchronously like a real worker: wait for results with `waitForLines` /
   `vi.waitFor`, or `InProcessWorker.settle()` to check nothing more arrives.

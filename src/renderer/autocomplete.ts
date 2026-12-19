@@ -6,12 +6,15 @@ import type { SheetGlobalInfo } from './messages';
 export class Autocomplete {
   readonly element = document.createElement('ul');
   private readonly input: HTMLTextAreaElement;
+  private readonly onAccept: () => void;
   private completions: SheetGlobalInfo[] = [];
   private matches: SheetGlobalInfo[] = [];
   private selected = 0;
 
-  constructor(input: HTMLTextAreaElement, id: string) {
+  // `onAccept`: called after a suggestion changed the input's text (no input event fires for it).
+  constructor(input: HTMLTextAreaElement, id: string, onAccept: () => void = () => {}) {
     this.input = input;
+    this.onAccept = onAccept;
     this.element.className = 'console-suggestions';
     this.element.id = id;
     this.element.setAttribute('role', 'listbox');
@@ -81,6 +84,7 @@ export class Autocomplete {
     const text = params === undefined ? name : params.trim() ? `${name}(` : `${name}()`;
     if (current) this.input.setRangeText(text, current.start, this.input.selectionStart, 'end');
     this.hide();
+    if (current) this.onAccept();
   }
 
   // The identifier being typed: ends at the caret, isn't a property (`x.su`) or inside a string

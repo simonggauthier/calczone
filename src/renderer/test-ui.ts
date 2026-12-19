@@ -28,6 +28,15 @@ export function clickTab(title: string, part: 'title' | 'close' = 'title'): void
   (tab.querySelector(`.tab-${part}`) as HTMLElement).click();
 }
 
+// The syntax-highlighted tokens in `element`, as `kind:text`, `!` after a flagged one. Plain
+// punctuation and whitespace aren't in spans, so they're left out.
+export function highlights(element: Element): string[] {
+  return [...element.querySelectorAll('[class^="hl-"]')].map((span) => {
+    const flagged = span.classList.contains('hl-error') ? '!' : '';
+    return `${span.classList[0].slice('hl-'.length)}:${span.textContent}${flagged}`;
+  });
+}
+
 // The console shown: the active sheet's.
 export function sheet(): ConsoleDriver {
   const panels = document.querySelectorAll('.tab-panel:not([hidden])');
@@ -44,6 +53,16 @@ export class ConsoleDriver {
 
   get input(): HTMLTextAreaElement {
     return this.root.querySelector('.console-input')!;
+  }
+
+  // The input's highlighted copy, under it.
+  get inputHighlight(): Element {
+    return this.root.querySelector('.console-input-highlight')!;
+  }
+
+  // The output log's lines, as elements.
+  lineElements(): Element[] {
+    return [...this.root.querySelectorAll('.console-line')];
   }
 
   // Types `text` at the caret, in place of the selection, as one input event.
