@@ -11,6 +11,22 @@
 
 - section: Next
   items:
+    - id: 22
+      title: Syntax highlighting in the input and output
+      notes: >
+        Priority. Colour numbers, strings, names and operators. The renderer would need its own
+        copy of the lexer (or the worker sends back token spans). Also flag unbalanced
+        parentheses. Moved from AI suggestions.
+    - id: 71
+      title: Save sessions through a PHP API (a backend subproject)
+      notes: >
+        Priority. A backend subproject in PHP that stores sessions, so they aren't only in the
+        local session.json. Requests go through main (ipcMain.handle), not the sandboxed
+        renderer, and the CSP stays 'self'. Open: where the subproject lives (a `backend/`
+        folder in this repo?) and where it's hosted; authentication; whether the server replaces
+        the local file or syncs with it (offline use, conflicts between two machines); the API
+        (one session per user, or named sessions, #7); and a server holding a newer language's
+        session.
     - id: 1
       title: Better-looking tabs (cosmetic UI)
       done: true
@@ -464,11 +480,6 @@
       notes: >
         Clicking an output line's label inserts `l3` at the cursor; Alt+click inserts the value.
         Quicker than reading the number off the screen.
-    - id: 22
-      title: Syntax highlighting in the input and output
-      notes: >
-        Colour numbers, strings, names and operators. The renderer would need its own copy of the
-        lexer (or the worker sends back token spans). Also flag unbalanced parentheses.
     - id: 24
       title: help(name)
       notes: >
