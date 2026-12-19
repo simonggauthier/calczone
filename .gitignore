@@ -28,3 +28,5 @@ backend/data/
 
 # The backend's settings on a server, written by the deploy workflow
 backend/config.local.php
+
+secrets.txt
