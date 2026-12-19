@@ -93,11 +93,17 @@
             on a running entry; settle() waits until no worker has anything left to answer.
         - id: 59
           title: End-to-end smoke test of the built app
+          done: true
           notes: >
-            What DOM tests (#32) can't reach: launch the built app, enter an entry, quit, relaunch,
-            see the sheet restored. Playwright's Electron support, or the CDP scripts made
-            reusable. Needs a user data folder of its own (an argument or env var to main), so
-            it never touches the dev session. Slower: maybe not in the pre-commit hook.
+            What DOM tests (#32) can't reach: `npm run test:e2e` builds, launches the app, enters
+            entries (title, a variable, a user function), quits with exit(), relaunches and checks
+            the sheet is restored (lines, tab title, and the interpreter state: a new entry uses
+            the variable, the function and an l<n>, numbered after the old ones), with no page
+            errors, CSP violations included. The CDP scripts made reusable (e2e/app-driver.ts,
+            Node's WebSocket), not Playwright: no new dependency for a few protocol calls. The
+            env var CALCZONE_USER_DATA gives it a temp user data folder, never the dev session.
+            Vitest with its own config; not in the pre-commit hook (needs a build, opens a window),
+            though a run takes about 1.5 s.
         - id: 34
           title: Run the tests in CI (GitHub Actions)?
     - id: 61

@@ -18,8 +18,9 @@ Electron + TypeScript desktop app (electron-builder). Tabbed "sheets"; each shee
 
 - `npm start`: clean, build, launch
 - `npm run build`: tsc for main/preload/shared, then `vite build` for the renderer (into `dist/renderer`)
-- `npm run typecheck`: all three tsconfigs, no emit (tests included)
+- `npm run typecheck`: all four tsconfigs (main, renderer, worker, e2e), no emit (tests included)
 - `npm test` / `npm run test:watch`: Vitest unit and DOM tests, in Node
+- `npm run test:e2e`: build, then the end-to-end smoke test of the built app (`vitest.e2e.config.mts`); opens a window for a few seconds
 - `npm run pack` / `npm run dist`: unpacked app / installers in `release/`
 - `npm run install-local` / `npm run uninstall-local`: pack, then copy the unpacked app to `%LOCALAPPDATA%/Programs/calczone` with a Start Menu shortcut (`scripts/install-local.mjs`, Windows only; fails while calczone runs) / remove both. The shortcut and the window title say `Calczone`; everything else (exe, folders, data) is lowercase. The user's personal copy: don't uninstall it or kill `calczone.exe` unasked.
 
@@ -45,9 +46,22 @@ variables (`n`, `s`): assigning them is an error.
 No layout, CSS, main, preload or CSP: still drive the app (below) to check how a UI change looks
 and works there.
 
+The end-to-end smoke test (#59, `e2e/smoke.e2e.ts`, `npm run test:e2e`) covers what DOM tests can't:
+it launches the built app, enters entries, quits with `exit()`, relaunches and checks the sheet is
+restored, with no page errors (CSP violations included). `e2e/app-driver.ts`'s `App` launches
+Electron with `CALCZONE_USER_DATA` set to a temp folder (never the dev session) and drives the page
+over CDP with Node's `WebSocket` (`enter`, `enterAndWait`, `lines`, `tabTitles`, `errors`; `kill`
+ends only its own process tree). Not in `npm test` or the pre-commit hook (needs a build, opens a
+window); run it after changing main, preload, the session, the CSP or the build. Occasionally Vitest
+fails to collect it (`failed to find the runner`, no tests run): not reproducible on demand, a rerun
+passes.
+
 ## Layout
 
 ```
+e2e/                             end-to-end tests of the built app (own tsconfig; vitest.e2e.config.mts)
+  smoke.e2e.ts                   launch, enter, exit(), relaunch, restored
+  app-driver.ts                  App: launches Electron on a temp user data folder, drives the page over CDP
 src/main/main.ts                 main process (window, menu, lifecycle)
 src/preload/preload.ts           contextBridge API; types in src/shared/api.ts, declared in renderer/global.d.ts
 src/renderer/                    bundled by Vite (vite.config.mts), one class per file
@@ -92,7 +106,7 @@ src/renderer/                    bundled by Vite (vite.config.mts), one class pe
 - Built-ins: add an entry `{ name, params, returns, call }` to `sheetGlobals` in `worker/sheet-globals.ts`. `params` is shown by autocomplete. `returns` is its return type (`'void'` for none), which function bodies are checked against. The argument count is checked before the arguments are evaluated: a param ending in `?` is optional, and one starting with `...` takes any number. Arguments arrive as numbers, as strings with `takes: 'string'`, or with one `ValueType` per param (`takes: ['list', 'number']`; `'any'` is any value; a function type such as map's `{ params: [{ type: 'any' }], returns: 'any' }`; the last repeats for `...`); the interpreter rejects other types. Together they make its signature (`builtinSignature`: `function(number, number?, number?) -> list` for range). With an array `takes`, annotate `call`'s `args: Defined[]` and cast (TypeScript can't narrow that variant). `call(args, context)`: `context.descriptions` names the arguments in errors, `context.call(fn, name, args, descriptions)` calls a function value with the sheet's checks (`map`). A built-in that needs the UI posts a message (`title`, `clear`, `exit`): add it to `messages.ts`, `SheetEvaluatorHandlers` and `SheetConsole`. Never name one `l<n>`.
 - Journal tab: always first, can't be closed (Ctrl+W ignores it), read-only, and not part of the session; Ctrl+Tab cycles through it. It shows `docs/dev-journal.yml` (sections of items: `id`, shown as `#12`, `title`, optional `notes`, optional `done`, optional `tasks`, items nested under it with a done count; a reused id, tasks included, makes it invalid), which a Vite plugin in `vite.config.mts` parses at build time (a YAML error fails the build), so rebuild after editing. While it's active, the session saves the last active sheet as `active`. See "Dev journal" for how it's maintained.
 - Autocomplete: names starting with the word at the caret; the word itself, if it's a name, comes first, but isn't shown alone. Up/Down pick, Tab inserts `name(` (`name()` if no params; just `name` for a variable not holding a function, whose `SheetGlobalInfo` has no `params`), Esc dismisses. Enter inserts too when the pick completes the word (`completesWord`), else evaluates, like VS Code's "smart" Enter (#61): `x * a` with a variable `a` (listed before `at`) evaluates, as does `g = sq`. Nothing is suggested inside a string literal.
-- Session: autosaved to `<userData>/session.json` (`%APPDATA%/calczone-dev` in dev, set in `main.ts`; `%APPDATA%/calczone` packaged, the installed copy's, so dev needs its own). It's saved 500 ms after any change (`onChange` callbacks up through `TabStrip`) and synchronously on `beforeunload` (`saveNow` → `sendSync`), then restored on launch. Each tab is a full snapshot: output lines, history, draft, `nextLabel`, and the worker's `InterpreterState`, so nothing is re-evaluated. The worker pushes its state (`state` message) after every eval/clear, because unload can't wait on it. A fresh worker gets `restore` first. New interpreter state goes in `InterpreterState` (`messages.ts`) and `isConsole` in `session.ts`. Each `InterpreterState` carries the `language` version it was written in (absent = 1). When a language change makes saved states read differently or fail (syntax, reserved names, `format` output, function semantics), bump `LANGUAGE_VERSION` (`language.ts`) and add a migration to `MIGRATIONS` (`worker/migrations.ts`, plain data, never the current parser on old syntax). `restore` migrates, and the worker then posts the upgraded state so it gets saved. The session's `version` is only for the file's shape. A missing session starts a fresh sheet. One that can't be read (corrupt, invalid, or from a newer language) is first renamed to `session-unreadable-<time>.json` (`window.session.setAside`), so it isn't overwritten. Main only stores the string (atomic tmp + rename). Delete the file to reset. Driving the dev app reads and overwrites the dev session: back it up first.
+- Session: autosaved to `<userData>/session.json` (`%APPDATA%/calczone-dev` in dev, set in `main.ts`; `%APPDATA%/calczone` packaged, the installed copy's, so dev needs its own; the env var `CALCZONE_USER_DATA` overrides both, for the e2e test). It's saved 500 ms after any change (`onChange` callbacks up through `TabStrip`) and synchronously on `beforeunload` (`saveNow` → `sendSync`), then restored on launch. Each tab is a full snapshot: output lines, history, draft, `nextLabel`, and the worker's `InterpreterState`, so nothing is re-evaluated. The worker pushes its state (`state` message) after every eval/clear, because unload can't wait on it. A fresh worker gets `restore` first. New interpreter state goes in `InterpreterState` (`messages.ts`) and `isConsole` in `session.ts`. Each `InterpreterState` carries the `language` version it was written in (absent = 1). When a language change makes saved states read differently or fail (syntax, reserved names, `format` output, function semantics), bump `LANGUAGE_VERSION` (`language.ts`) and add a migration to `MIGRATIONS` (`worker/migrations.ts`, plain data, never the current parser on old syntax). `restore` migrates, and the worker then posts the upgraded state so it gets saved. The session's `version` is only for the file's shape. A missing session starts a fresh sheet. One that can't be read (corrupt, invalid, or from a newer language) is first renamed to `session-unreadable-<time>.json` (`window.session.setAside`), so it isn't overwritten. Main only stores the string (atomic tmp + rename). Delete the file to reset. Driving the dev app reads and overwrites the dev session: back it up first.
 
 ## Architecture rules
 

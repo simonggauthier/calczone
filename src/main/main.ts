@@ -4,7 +4,10 @@ import path from 'node:path';
 
 // Dev runs keep their own data (session included), so they can't overwrite an installed copy's:
 // both are named calczone (packaged after productName, dev after package.json's name).
-if (!app.isPackaged) app.setPath('userData', path.join(app.getPath('appData'), 'calczone-dev'));
+// CALCZONE_USER_DATA overrides both, so the end-to-end test (e2e/) touches neither.
+const userDataOverride = process.env.CALCZONE_USER_DATA;
+if (userDataOverride) app.setPath('userData', userDataOverride);
+else if (!app.isPackaged) app.setPath('userData', path.join(app.getPath('appData'), 'calczone-dev'));
 
 // The autosaved session: the renderer's JSON, stored as-is.
 function sessionPath(): string {
