@@ -56,7 +56,9 @@ a UI change looks and works there.
 
 `backend/tests/api.test.ts` drives the real API with the app's own `SyncClient` and `DeviceKey`:
 pairing codes (single use, expiry), signatures (tampered body, old time, replayed nonce, revoked
-device), session revisions, conflicts, newer languages, the size limit.
+device), session revisions, conflicts, newer languages, the size limit, and the admin API (a
+server started with `CALCZONE_ADMIN_TOKEN_HASH`). `.htaccess` and the deploy workflow have no
+tests: `php -S` ignores `.htaccess`; check them on the host (backend/README.md, "Deploy").
 
 - `backend/tests/php-server.ts`'s `startPhpServer(env)` runs `php -S` on a free port and a temp
   database, and gives `url`, `admin(...args)` (the CLI), `pairingCode(user)` and `stop()`. The

@@ -1,6 +1,7 @@
 // The sync API (backend/), driven by the app's own client (src/main/sync/api-client.ts) against
 // PHP's built-in server on a temporary database. Run with `npm run test:backend`.
 
+import crypto from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApiError, signatureHeaders, SyncClient, type Credentials } from '../../src/main/sync/api-client';
 import { DeviceKey } from '../../src/main/sync/device-key';
@@ -195,6 +196,60 @@ describe('signatures', () => {
     const { credentials } = await device();
     const impostor = { deviceId: credentials.deviceId, key: DeviceKey.generate() };
     expect((await raw('GET', 'sessions/default', '', signatureHeaders(impostor, 'GET', '/v1/sessions/default', ''))).status).toBe(401);
+  });
+});
+
+describe('admin API', () => {
+  const token = 'a-long-random-admin-token';
+  let admin: PhpServer;
+
+  beforeAll(async () => {
+    admin = await startPhpServer({ CALCZONE_ADMIN_TOKEN_HASH: crypto.createHash('sha256').update(token).digest('hex') });
+  });
+
+  afterAll(async () => {
+    await admin?.stop();
+  });
+
+  async function call(method: string, route: string, adminToken = token): Promise<{ status: number; body: Record<string, unknown> | null }> {
+    const response = await fetch(`${admin.url}/v1/admin/${route}`, { method, headers: { 'X-Calczone-Admin-Token': adminToken } });
+    return { status: response.status, body: response.status === 204 ? null : ((await response.json()) as Record<string, unknown>) };
+  }
+
+  it('gives pairing codes, creating the user the first time', async () => {
+    const first = await call('POST', 'users/Simon.G/pairing-codes');
+    expect(first).toMatchObject({ status: 201, body: { code: expect.stringMatching(/^[A-Z0-9]{5}-[A-Z0-9]{5}$/), newUser: true } });
+    const deviceId = await new SyncClient(admin.url).register(first.body!.code as string, DeviceKey.generate().publicKeyPem, 'laptop');
+    expect(admin.admin('devices', 'Simon.G')).toContain(deviceId);
+    expect(await call('POST', 'users/Simon.G/pairing-codes')).toMatchObject({ status: 201, body: { newUser: false } });
+  });
+
+  it('lists and revokes devices', async () => {
+    const key = DeviceKey.generate();
+    const { body } = await call('POST', 'users/lister/pairing-codes');
+    const deviceId = await new SyncClient(admin.url).register(body!.code as string, key.publicKeyPem, 'desktop');
+    expect(await call('GET', 'users/lister/devices')).toEqual({
+      status: 200,
+      body: { devices: [{ id: deviceId, name: 'desktop', createdAt: expect.any(Number), lastSeenAt: null, revokedAt: null }] },
+    });
+    expect((await call('DELETE', `devices/${deviceId}`)).status).toBe(204);
+    expect((await call('GET', 'users/lister/devices')).body).toMatchObject({ devices: [{ revokedAt: expect.any(Number) }] });
+    expect((await rejection(new SyncClient(admin.url, { deviceId, key }).getSession())).status).toBe(401);
+    expect(await call('DELETE', `devices/${deviceId}`)).toMatchObject({ status: 404 });
+    expect(await call('GET', 'users/nobody/devices')).toMatchObject({ status: 404 });
+  });
+
+  it('refuses a wrong or missing token, a bad user name and other methods', async () => {
+    expect(await call('POST', 'users/x/pairing-codes', 'wrong')).toEqual({ status: 401, body: { error: 'a wrong or missing admin token' } });
+    expect(await call('POST', 'users/x/pairing-codes', '')).toMatchObject({ status: 401 });
+    expect(await call('POST', 'users/a~b/pairing-codes')).toMatchObject({ status: 404 });
+    expect(await call('POST', `users/${'x'.repeat(65)}/pairing-codes`)).toMatchObject({ status: 400 });
+    expect(await call('GET', 'users/x/pairing-codes')).toMatchObject({ status: 405 });
+  });
+
+  it("isn't there without a token hash in the settings", async () => {
+    const response = await fetch(`${server.url}/v1/admin/users/x/pairing-codes`, { method: 'POST', headers: { 'X-Calczone-Admin-Token': token } });
+    expect(response.status).toBe(404);
   });
 });
 

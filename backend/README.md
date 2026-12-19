@@ -24,13 +24,76 @@ Settings (`config.php`), from environment variables:
 - `CALCZONE_MAX_BODY`: the largest request, in bytes (default 16 MiB). PHP's own
   `post_max_size` doesn't apply to the JSON bodies, which are read raw.
 - `CALCZONE_CODE_LIFETIME`: how long a pairing code lasts, in seconds (default 15 minutes).
+- `CALCZONE_ADMIN_TOKEN_HASH`: the SHA-256 (hex) of the admin token, which turns on the admin API
+  (below). Off by default.
+
+`config.local.php`, next to `config.php` and not in git, overrides both: it returns an array of
+the settings it changes (`db`, `adminTokenHash`...). The deploy workflow writes it.
 
 ## Deploy
 
-Serve `backend/public/` as the document root (or a subfolder: routes match from `/v1/`), over
-HTTPS. On Apache, `public/.htaccess` sends every request to `index.php`; elsewhere, route
-everything to it. Keep the database outside the document root (`CALCZONE_DB`), writable by PHP,
-with its folder (SQLite writes a journal next to it).
+Anywhere: serve `backend/public/` over HTTPS, as the document root or a subfolder (routes match
+from `/v1/`, so the app's server URL is the folder's, like `https://example.com/calczone`). On
+Apache, `public/.htaccess` sends every request to `index.php`; elsewhere, route everything to it.
+The database must be writable by PHP, with its folder (SQLite writes a journal next to it), and
+outside what's served. The app refuses plain `http` for anything but localhost.
+
+### A shared host, by FTP, from GitHub
+
+`.github/workflows/deploy-backend.yml` uploads `backend/` by FTP on each push to `main` that
+changes it (and from Actions > Deploy the backend > Run workflow). Only changed files are sent;
+`data/`, `tests/` and this README never are. It's for an Apache (or LiteSpeed) host that serves
+`.htaccess` files, with PHP 8.1+, `pdo_sqlite` and `openssl`:
+
+- The whole `backend/` folder lands in a folder of the site, say `public_html/calczone/`, and
+  `backend/.htaccess` sends every request to `public/index.php`: `src/`, `bin/`, `data/` and the
+  settings can't be downloaded. The server URL is `https://example.com/calczone`.
+- Without a shell, the admin CLI can't run there: the admin API below does what it does, with an
+  admin token. The workflow uploads only the token's SHA-256, in `config.local.php`.
+- The database is `data/calczone.sqlite` in that folder, unreachable through `.htaccess`. If your
+  FTP account reaches above the site's folder, put it there instead: set `CALCZONE_DB` to an
+  absolute path (your host's control panel shows the home folder's, like
+  `/home/<account>/calczone-data/calczone.sqlite`).
+
+Setup, once:
+
+1. Make an admin token: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+   Keep it in your password manager.
+2. In the GitHub repository, Settings > Secrets and variables > Actions:
+   - Secrets: `FTP_SERVER` (the host, like `ftp.example.com`), `FTP_USERNAME`, `FTP_PASSWORD`,
+     `CALCZONE_ADMIN_TOKEN` (the token).
+   - Variables: `FTP_SERVER_DIR`, the folder to deploy to as the FTP account sees it, ending in
+     `/` (like `public_html/calczone/`). Optional: `FTP_PROTOCOL` (`ftps` by default; `ftp` if
+     the host has no FTPS, though the password then crosses in clear; `ftps-legacy` for implicit
+     FTPS), `FTP_PORT` (21), `CALCZONE_DB`.
+3. Run the workflow (push a change to `backend/`, or Run workflow), then check the API answers:
+   `curl https://example.com/calczone/v1/` gives `{"error":"not found"}` as JSON. A `500` is
+   usually PHP missing `pdo_sqlite`, or a database folder PHP can't write: the host's PHP error
+   log says which. An HTML page instead: `.htaccess` isn't applied (not Apache, or
+   `AllowOverride None`).
+4. Check the code can't be read: `curl https://example.com/calczone/config.php` and
+   `.../src/Api.php` must give that same JSON `404`, not PHP source.
+5. Get the first pairing code (admin API, below), and connect calczone with File > Sync….
+
+Changing the token: change the secret and run the workflow again.
+
+## Admin API
+
+The admin CLI's commands over HTTPS, for a host without a shell. Each request carries the admin
+token in `X-Calczone-Admin-Token`; the server compares its SHA-256 with `adminTokenHash` (in
+`config.local.php`, or `CALCZONE_ADMIN_TOKEN_HASH`). Without one set, these routes are `404`.
+
+| Request | Answer |
+| --- | --- |
+| `POST /v1/admin/users/<name>/pairing-codes` | `201 {code, expiresAt, newUser}`: a pairing code, creating the user first if needed (`newUser: true`) |
+| `GET /v1/admin/users/<name>/devices` | `200 {devices: [{id, name, createdAt, lastSeenAt, revokedAt}]}`; `404` no such user |
+| `DELETE /v1/admin/devices/<id>` | `204`: the device is revoked; `404` no such active device |
+
+A wrong or missing token is a `401`. For example:
+
+```sh
+curl -X POST -H "X-Calczone-Admin-Token: $TOKEN" https://example.com/calczone/v1/admin/users/simon/pairing-codes
+```
 
 ## Admin CLI
 
@@ -45,7 +108,7 @@ php backend/bin/admin.php device:revoke <id>    revokes a device
 
 Each device has its own ECDSA P-256 key pair, made by the app. The private key never leaves the
 device (stored encrypted with Electron's safeStorage); the server keeps only public keys. A device
-joins with a one-time pairing code, from the CLI or from one of the user's devices, valid 15
+joins with a one-time pairing code, from the admin CLI or API, or from one of the user's devices, valid 15
 minutes and stored only as a hash.
 
 Every request but registering a device is signed, with these headers:

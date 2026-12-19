@@ -11,7 +11,7 @@ require_once __DIR__ . '/Devices.php';
 require_once __DIR__ . '/Sessions.php';
 require_once __DIR__ . '/Api.php';
 
-/** @return array{db: string, maxBodyBytes: int, clockSkewMs: int, codeLifetimeSeconds: int} */
+/** @return array{db: string, maxBodyBytes: int, clockSkewMs: int, codeLifetimeSeconds: int, adminTokenHash: ?string} */
 function calczone_config(): array
 {
     return require __DIR__ . '/../config.php';

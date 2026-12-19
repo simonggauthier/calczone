@@ -25,3 +25,6 @@ Thumbs.db
 
 # The sync backend's local database
 backend/data/
+
+# The backend's settings on a server, written by the deploy workflow
+backend/config.local.php

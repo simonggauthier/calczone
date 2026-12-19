@@ -1,0 +1,14 @@
+# Apache, when backend/ itself is the served folder (a subfolder of a site, as the deploy workflow
+# uploads it): every request goes to public/, so src/, bin/, data/ and the settings can't be read.
+# Not used when the document root is public/.
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^ public/index.php [L]
+</IfModule>
+
+# Without mod_rewrite, nothing here is served rather than the files themselves.
+<IfModule !mod_rewrite.c>
+  Require all denied
+</IfModule>

@@ -1,6 +1,6 @@
 <?php
-// Users' devices and the one-time pairing codes that add them. A code comes from the admin CLI
-// (a user's first device) or from one of the user's devices (the next ones).
+// Users' devices and the one-time pairing codes that add them. A code comes from the admin CLI or
+// API (a user's first device) or from one of the user's devices (the next ones).
 
 declare(strict_types=1);
 

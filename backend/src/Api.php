@@ -9,7 +9,7 @@ use PDO;
 
 final class Api
 {
-    /** @param array{maxBodyBytes: int, clockSkewMs: int, codeLifetimeSeconds: int} $config */
+    /** @param array{maxBodyBytes: int, clockSkewMs: int, codeLifetimeSeconds: int, adminTokenHash: ?string} $config */
     public function __construct(private readonly PDO $db, private readonly array $config)
     {
     }
@@ -37,10 +37,13 @@ final class Api
      */
     private function route(string $method, string $path, string $body, array $headers, int $nowMs): array
     {
-        if (!preg_match('#/v1/([a-z0-9/-]*)$#', $path, $match)) {
+        if (!preg_match('#/v1/([A-Za-z0-9/_.-]*)$#', $path, $match)) {
             throw new HttpError(404, 'not found');
         }
         $route = $match[1];
+        if (str_starts_with($route, 'admin/')) {
+            return $this->admin($method, substr($route, strlen('admin/')), $headers, $nowMs);
+        }
         $signed = fn () => Signature::verify($this->db, $method, $path, $body, $headers, $nowMs, $this->config['clockSkewMs']);
 
         if ($route === 'devices') {
@@ -83,6 +86,53 @@ final class Api
             }
             $revision = Sessions::put($this->db, $device['user_id'], $session[1], $base, $language, $this->string($input, 'session'), $device['id'], $nowMs);
             return [200, ['revision' => $revision]];
+        }
+        throw new HttpError(404, 'not found');
+    }
+
+    /**
+     * The admin CLI's commands over HTTP, for hosts without a shell. Authorized by the admin token
+     * (X-Calczone-Admin-Token), whose hash is in the settings; not found when there's none.
+     *
+     * @param array<string, string> $headers
+     * @return array{0: int, 1: array<string, mixed>|null}
+     */
+    private function admin(string $method, string $route, array $headers, int $nowMs): array
+    {
+        $tokenHash = $this->config['adminTokenHash'];
+        if ($tokenHash === null) {
+            throw new HttpError(404, 'not found');
+        }
+        if (!hash_equals($tokenHash, hash('sha256', $headers['x-calczone-admin-token'] ?? ''))) {
+            throw new HttpError(401, 'a wrong or missing admin token');
+        }
+
+        if (preg_match('#^users/([^/]+)/pairing-codes$#', $route, $user)) {
+            $this->allow($method, 'POST');
+            $userId = Devices::userId($this->db, $user[1]);
+            $newUser = $userId === null;
+            $userId ??= Devices::addUser($this->db, $user[1], $nowMs);
+            $code = Devices::createCode($this->db, $userId, $nowMs, $this->config['codeLifetimeSeconds']);
+            return [201, $code + ['newUser' => $newUser]];
+        }
+        if (preg_match('#^users/([^/]+)/devices$#', $route, $user)) {
+            $this->allow($method, 'GET');
+            $userId = Devices::userId($this->db, $user[1]) ?? throw new HttpError(404, 'no such user');
+            $devices = array_map(fn (array $device) => [
+                'id' => $device['id'],
+                'name' => $device['name'],
+                'createdAt' => (int) $device['created_at'],
+                'lastSeenAt' => $device['last_seen_at'] === null ? null : (int) $device['last_seen_at'],
+                'revokedAt' => $device['revoked_at'] === null ? null : (int) $device['revoked_at'],
+            ], Devices::list($this->db, $userId));
+            return [200, ['devices' => $devices]];
+        }
+        if (preg_match('#^devices/([^/]+)$#', $route, $device)) {
+            $this->allow($method, 'DELETE');
+            if (!Devices::revoke($this->db, $device[1], $nowMs)) {
+                throw new HttpError(404, 'no such active device');
+            }
+            return [204, null];
         }
         throw new HttpError(404, 'not found');
     }
