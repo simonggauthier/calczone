@@ -45,7 +45,8 @@ changes it (and from Actions > Deploy the backend > Run workflow). Only changed 
 `data/`, `tests/` and this README never are. It's for an Apache (or LiteSpeed) host that serves
 `.htaccess` files, with PHP 8.1+, `pdo_sqlite` and `openssl`:
 
-- The whole `backend/` folder lands in a folder of the site, say `public_html/calczone/`, and
+- The whole `backend/` folder lands in `calczone/` at the FTP account's root (or the folder in
+  `FTP_SERVER_DIR`), which the site serves as `/calczone`, and
   `backend/.htaccess` sends every request to `public/index.php`: `src/`, `bin/`, `data/` and the
   settings can't be downloaded. The server URL is `https://example.com/calczone`.
 - Without a shell, the admin CLI can't run there: the admin API below does what it does, with an
@@ -62,8 +63,9 @@ Setup, once:
 2. In the GitHub repository, Settings > Secrets and variables > Actions:
    - Secrets: `FTP_SERVER` (the host, like `ftp.example.com`), `FTP_USERNAME`, `FTP_PASSWORD`,
      `CALCZONE_ADMIN_TOKEN` (the token).
-   - Variables: `FTP_SERVER_DIR`, the folder to deploy to as the FTP account sees it, ending in
-     `/` (like `public_html/calczone/`). Optional: `FTP_PROTOCOL` (`ftps` by default; `ftp` if
+   - Variables, all optional: `FTP_SERVER_DIR`, the folder to deploy to as the FTP account sees
+     it, ending in `/` (`calczone/` by default; `public_html/calczone/` if the account's root
+     is above the site's folder), `FTP_PROTOCOL` (`ftps` by default; `ftp` if
      the host has no FTPS, though the password then crosses in clear; `ftps-legacy` for implicit
      FTPS), `FTP_PORT` (21), `CALCZONE_DB`.
 3. Run the workflow (push a change to `backend/`, or Run workflow), then check the API answers:
