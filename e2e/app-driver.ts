@@ -3,6 +3,7 @@
 // and reading as the user does. No Playwright: the protocol calls needed are few.
 
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -177,6 +178,50 @@ export class App {
       const lines = await this.lines();
       return lines.length >= before + count ? lines.slice(before) : undefined;
     });
+  }
+
+  // Opens the sync dialog as a click on the indicator does (File > Sync… is a native menu, out of
+  // the page's reach), fills its connect form and clicks Connect.
+  async syncConnect(server: string, code: string, deviceName: string): Promise<void> {
+    await this.evaluate(`(() => {
+      document.querySelector('.sync-indicator').click();
+      const inputs = document.querySelectorAll('.sync-dialog input');
+      ${JSON.stringify([server, code, deviceName])}.forEach((value, i) => { inputs[i].value = value; });
+      document.querySelector('.sync-connect').click();
+    })()`);
+  }
+
+  // Closes the sync dialog, which as a modal keeps the sheet from being typed into.
+  async closeSyncDialog(): Promise<void> {
+    await this.evaluate(`document.querySelector('.sync-dialog').close()`);
+  }
+
+  // What the sync indicator says ('' while hidden), and the dialog's error and notice, if shown.
+  async syncState(): Promise<{ indicator: string; error: string | null; notice: string | null }> {
+    return this.evaluate(`({
+      indicator: document.querySelector('.sync-indicator')?.hidden ? '' : document.querySelector('.sync-indicator')?.textContent ?? '',
+      error: document.querySelector('.sync-error')?.textContent ?? null,
+      notice: document.querySelector('.sync-notice')?.textContent ?? null,
+    })`);
+  }
+
+  // Waits until the sync indicator says `text`; throws with the dialog's error otherwise.
+  async waitForSync(text: string, timeout = 10_000): Promise<void> {
+    await waitFor(
+      `the sync indicator to say ${text}`,
+      async () => {
+        const state = await this.syncState();
+        if (state.error) throw new Error(state.error);
+        return state.indicator === text ? true : undefined;
+      },
+      timeout,
+    );
+  }
+
+  // Saves a PNG of the page.
+  async screenshot(file: string): Promise<void> {
+    const { data } = await this.send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(file, Buffer.from(data, 'base64'));
   }
 
   // Resolves with the exit code once the app has exited, or throws after `timeout` ms.

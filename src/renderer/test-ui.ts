@@ -2,11 +2,12 @@
 // the user does.
 
 import { expect, vi } from 'vitest';
+import type { SyncApi, SyncStatus } from '../shared/api';
 import { InProcessWorker } from './test-worker';
 
 // The elements renderer.ts expects, empty.
 export function resetPage(): { bar: HTMLElement; panels: HTMLElement } {
-  document.body.innerHTML = '<nav id="tab-bar" role="tablist"></nav><div id="tab-panels"></div>';
+  document.body.innerHTML = '<header id="top-bar"><nav id="tab-bar" role="tablist"></nav></header><div id="tab-panels"></div>';
   return { bar: document.getElementById('tab-bar')!, panels: document.getElementById('tab-panels')! };
 }
 
@@ -114,5 +115,39 @@ export class ConsoleDriver {
 
   get running(): boolean {
     return this.root.querySelector('.console')!.classList.contains('running');
+  }
+}
+
+// Stands in for window.sync (main's SessionSync): requests are vi.fn()s, resolved by default;
+// status() and the listeners follow `emit`.
+export class FakeSync implements SyncApi {
+  current: SyncStatus = { state: 'off' };
+  private readonly statusListeners = new Set<(status: SyncStatus) => void>();
+  private readonly openListeners = new Set<() => void>();
+
+  status = vi.fn(async () => this.current);
+  connect = vi.fn(async (_server: string, _code: string, _deviceName: string) => {});
+  createPairingCode = vi.fn(async () => ({ code: 'ABCDE-FGHJK', expiresAt: Date.UTC(2026, 0, 1, 12, 30) }));
+  disconnect = vi.fn(async () => {});
+
+  onStatus(listener: (status: SyncStatus) => void): () => void {
+    this.statusListeners.add(listener);
+    return () => this.statusListeners.delete(listener);
+  }
+
+  onOpen(listener: () => void): () => void {
+    this.openListeners.add(listener);
+    return () => this.openListeners.delete(listener);
+  }
+
+  // Main sends a status.
+  emit(status: SyncStatus): void {
+    this.current = status;
+    for (const listener of this.statusListeners) listener(status);
+  }
+
+  // File > Sync… was chosen.
+  open(): void {
+    for (const listener of this.openListeners) listener();
   }
 }

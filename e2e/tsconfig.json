@@ -1,13 +1,13 @@
 {
-  // End-to-end tests (Node, run by Vitest, which bundles them).
+  // End-to-end tests (Node, run by Vitest, which bundles them). The sync test runs the backend.
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "module": "esnext",
     "moduleResolution": "bundler",
     "lib": ["ES2023"],
     "types": ["node"],
-    "rootDir": ".",
+    "rootDir": "..",
     "noEmit": true
   },
-  "include": ["."]
+  "include": [".", "../backend/tests/php-server.ts"]
 }

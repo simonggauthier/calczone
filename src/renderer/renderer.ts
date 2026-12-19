@@ -1,6 +1,7 @@
 // Renderer entry: the tab strip, its window-wide shortcuts, and the session autosave.
 
 import { parseSession, SessionAutosave } from './session';
+import { SyncUi } from './sync-ui';
 import { TabStrip } from './tabs';
 
 const tabs = new TabStrip(
@@ -9,6 +10,7 @@ const tabs = new TabStrip(
   () => autosave.schedule(),
 );
 const autosave = new SessionAutosave(() => tabs.snapshot());
+new SyncUi(window.sync, document.getElementById('top-bar') as HTMLElement);
 
 // Ctrl+T opens a sheet, Ctrl+W closes the active one, Ctrl+Tab / Ctrl+Shift+Tab cycle.
 function handleShortcut(e: KeyboardEvent): void {

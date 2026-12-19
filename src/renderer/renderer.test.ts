@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LANGUAGE_VERSION } from '../language/version';
 import type { SessionData } from './session';
-import { activeTitle, resetPage, sheet, tabTitles } from './test-ui';
+import { activeTitle, FakeSync, resetPage, sheet, tabTitles } from './test-ui';
 import { InProcessWorker } from './test-worker';
 
 // What renderer.ts adds to document and window, removed after each test: each test starts the
@@ -42,6 +42,7 @@ async function start(saved: string | null | Error): Promise<typeof window.sessio
     saveNow: vi.fn(),
     setAside: vi.fn(async () => {}),
   };
+  window.sync = new FakeSync();
   vi.resetModules();
   await import('./renderer');
   await vi.waitFor(() => expect(document.addEventListener).toHaveBeenCalledWith('keydown', expect.any(Function)));
@@ -189,5 +190,23 @@ describe('shortcuts', () => {
     expect(activeTitle()).toBe('⭐ Journal');
     shortcut('w');
     expect(tabTitles()).toEqual(['⭐ Journal', 'Sheet 1', 'Sheet 2']);
+  });
+});
+
+describe('sync', () => {
+  it('File > Sync… opens the sync dialog', async () => {
+    await start(null);
+    const dialog = document.querySelector('dialog.sync-dialog') as HTMLDialogElement;
+    expect(dialog.open).toBe(false);
+    (window.sync as FakeSync).open();
+    expect(dialog.open).toBe(true);
+  });
+
+  it('shows the indicator in the top bar once connected', async () => {
+    await start(null);
+    const indicator = document.querySelector('#top-bar > .sync-indicator') as HTMLElement;
+    expect(indicator.hidden).toBe(true);
+    (window.sync as FakeSync).emit({ state: 'synced', server: 'http://localhost:8080' });
+    expect(indicator.hidden).toBe(false);
   });
 });

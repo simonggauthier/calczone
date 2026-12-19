@@ -108,11 +108,13 @@
             (sync.json), not by a flag: the page saves on every unload, changed or not.
         - id: 77
           title: The sync dialog and status indicator
+          done: true
           notes: >
             window.sync (SyncApi), a <dialog> to connect, add a device or disconnect, opened
             from File > Sync… or the indicator at the right of the tab bar.
         - id: 78
           title: End-to-end test of two devices syncing
+          done: true
         - id: 79
           title: Docs for sync and the backend
     - id: 1
