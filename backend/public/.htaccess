@@ -1,4 +1,7 @@
 # Apache: send every request to the front controller.
 RewriteEngine On
 RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^ index.php [QSA,L]
+# %1: this folder's URL (empty at the site's root), as in ../.htaccess: the target must be an
+# absolute URL, since a relative one is resolved from the folder's path on disk.
+RewriteCond %{REQUEST_URI}::$0 ^(.*)/(.*)::\2$
+RewriteRule ^.*$ %1/index.php [L]
