@@ -3,7 +3,7 @@
 // sheet saved and restored, with the real worker running in-process.
 
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { LANGUAGE_VERSION } from './language';
+import { LANGUAGE_VERSION } from '../language/version';
 import type { SessionData } from './session';
 import { TabStrip } from './tabs';
 import { activeTitle, clickTab, resetPage, sheet, tabTitles } from './test-ui';

@@ -1,6 +1,6 @@
 # Sheet language roadmap
 
-Sheets evaluate entries with calczone's own language (`src/renderer/worker/`: `Lexer` →
+Sheets evaluate entries with calczone's own language (`src/language/`: `Lexer` →
 `Parser` → `Interpreter`), not JavaScript. Owning the interpreter means all sheet state is
 plain data we control. That is what makes saving sessions, including user-defined functions,
 possible: JS closures can't be serialized in general.
@@ -26,9 +26,8 @@ definition, so they declare their parameter and return types
 Values are numbers, strings, functions (built-in or defined in the sheet), lists and "no value"
 (`undefined`, from `clear()` / `exit()`). Done: phases 1 and 2, single-line functions with
 declared types from phase 3, strings, `title()` and lists from phase 4, and autosave from
-phase 5. Next up: moving the
-language's code into its own folder (journal #72), standard math built-ins (`sqrt`, `sin`,
-`round`...; journal #18), then rich results, then note taking written in the language (see Open decisions for both), then
+phase 5. Next up: standard math
+built-ins (`sqrt`, `sin`, `round`...; journal #18), then rich results, then note taking written in the language (see Open decisions for both), then
 comparisons, `if` and loops.
 
 ## 1. Arithmetic (done)

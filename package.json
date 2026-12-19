@@ -11,7 +11,7 @@
     "test:watch": "vitest",
     "test:e2e": "npm run build && vitest run --config vitest.e2e.config.mts",
     "typecheck": "tsc -p tsconfig.json --noEmit && npm run typecheck:renderer && tsc -p e2e",
-    "typecheck:renderer": "tsc -p src/renderer && tsc -p src/renderer/worker",
+    "typecheck:renderer": "tsc -p src/language && tsc -p src/renderer && tsc -p src/renderer/worker",
     "start": "npm run build && electron .",
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder",

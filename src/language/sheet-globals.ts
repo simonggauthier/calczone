@@ -9,16 +9,30 @@
 // signature: `function(...number) -> number` for sum. A variadic number
 // built-in also takes one list of numbers instead (`sum(range(5))`). `context` lets a built-in
 // call a function value as the sheet would (`map`). Avoid names matching `l<n>`, which are
-// reserved for entry results. A built-in that needs the UI posts a message that
-// sheet-evaluator.ts handles in the renderer. Named without parentheses, a built-in is a function
-// value (its entry here), which can be stored in `l<n>` and called through it: `l3(1, 2)`.
+// reserved for entry results. A built-in that acts on the app goes through `context.host`, which
+// the worker implements by posting a message that sheet-evaluator.ts handles in the renderer.
+// Named without parentheses, a built-in is a function value (its entry here), which can be
+// stored in `l<n>` and called through it: `l3(1, 2)`.
 
-import type { SheetGlobalInfo } from '../messages';
 import { format } from './format';
 import { NUMBER } from './lexer';
-import { post } from './post';
+import type { SheetGlobalInfo } from './state';
 import type { FunctionType, Type, ValueType } from './types';
 import { list, type Defined, type List, type SheetFunction, type Value } from './value';
+
+// What the sheet's built-ins can ask of the app around the language. The language itself runs
+// anywhere: the worker implements this by posting to the renderer (worker/eval-worker.ts).
+export interface SheetHost {
+  // Rename the sheet's tab (title()); "" restores the default name.
+  title(title: string): void;
+  // Clear the sheet, as Ctrl+L does (clear()).
+  clear(): void;
+  // Quit the app (exit()).
+  exit(): void;
+}
+
+// A host that ignores every request: for an interpreter on its own.
+export const NO_HOST: SheetHost = { title() {}, clear() {}, exit() {} };
 
 // What a built-in gets from the Interpreter besides its arguments.
 export interface CallContext {
@@ -27,6 +41,7 @@ export interface CallContext {
   // Calls a function value with the same checks as a call in the sheet. `name` and
   // `descriptions` name the function and its arguments in error messages.
   call(fn: SheetFunction, name: string, args: Defined[], descriptions: string[]): Value;
+  readonly host: SheetHost;
 }
 
 interface SheetGlobalBase {
@@ -155,9 +170,9 @@ const sheetGlobals: SheetGlobal[] = [
     params: ['text'],
     returns: 'string',
     takes: 'string',
-    call: ([text]) => {
+    call: ([text], { host }) => {
       const title = text.replace(/\s+/g, ' ').trim();
-      post({ type: 'title', title });
+      host.title(title);
       return title;
     },
   },
@@ -168,8 +183,8 @@ const sheetGlobals: SheetGlobal[] = [
     name: 'clear',
     params: [],
     returns: 'void',
-    call: () => {
-      post({ type: 'clear' });
+    call: (_, { host }) => {
+      host.clear();
       return undefined;
     },
   },
@@ -178,8 +193,8 @@ const sheetGlobals: SheetGlobal[] = [
     name: 'exit',
     params: [],
     returns: 'void',
-    call: () => {
-      post({ type: 'exit' });
+    call: (_, { host }) => {
+      host.exit();
       return undefined;
     },
   },

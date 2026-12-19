@@ -3,7 +3,7 @@
 // with the real worker running in-process and the preload's API stubbed.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LANGUAGE_VERSION } from './language';
+import { LANGUAGE_VERSION } from '../language/version';
 import type { SessionData } from './session';
 import { activeTitle, resetPage, sheet, tabTitles } from './test-ui';
 import { InProcessWorker } from './test-worker';

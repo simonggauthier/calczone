@@ -1,0 +1,13 @@
+{
+  // The sheet language, bundled into the evaluator worker by Vite. No DOM or WebWorker types, so
+  // it can't depend on either: what it needs from the app goes through SheetHost.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023"],
+    "types": [],
+    "noEmit": true
+  },
+  "include": ["."]
+}

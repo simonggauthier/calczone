@@ -1,17 +1,13 @@
 // Saving a sheet's interpreter state and restoring it (Interpreter.snapshot/restore), and
 // migrating states saved by older language versions.
 
-import { beforeEach, describe, expect, it } from 'vitest';
-import { LANGUAGE_VERSION } from '../language';
-import type { InterpreterState } from '../messages';
+import { describe, expect, it } from 'vitest';
+import { LANGUAGE_VERSION } from './version';
+import type { InterpreterState } from './state';
 import { format, parseFormatted } from './format';
 import { Interpreter } from './interpreter';
 import { migrate, stateVersion } from './migrations';
-import { capturePosts, TestSheet } from './test-sheet';
-
-beforeEach(() => {
-  capturePosts();
-});
+import { TestSheet } from './test-sheet';
 
 // A new interpreter restored from `state`, as a fresh worker gets it.
 function restored(state: InterpreterState): TestSheet {

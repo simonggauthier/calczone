@@ -1,4 +1,4 @@
-import type { SheetGlobalInfo } from './messages';
+import type { SheetGlobalInfo } from '../language/state';
 
 // Suggests sheet names (built-ins, and the functions and variables defined in the sheet) for the
 // identifier being typed in a console input, in a list shown above it. The console sends

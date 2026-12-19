@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LANGUAGE_VERSION } from './language';
+import { LANGUAGE_VERSION } from '../language/version';
 import { parseSession, SessionAutosave, type ConsoleState, type SessionData, type TabData } from './session';
 
 function consoleState(overrides: Partial<ConsoleState> = {}): ConsoleState {

@@ -20,7 +20,7 @@ Docs: `docs/language.md` (the language as it is, how to add a built-in, language
 
 - `npm start`: clean, build, launch
 - `npm run build`: tsc for main/preload/shared, then `vite build` for the renderer (into `dist/renderer`)
-- `npm run typecheck`: all four tsconfigs (main, renderer, worker, e2e), no emit (tests included)
+- `npm run typecheck`: all five tsconfigs (main, language, renderer, worker, e2e), no emit (tests included)
 - `npm test` / `npm run test:watch`: Vitest unit and DOM tests, in Node
 - `npm run test:e2e`: build, then the end-to-end smoke test of the built app (`vitest.e2e.config.mts`); opens a window for a few seconds
 - `npm run pack` / `npm run dist`: unpacked app / installers in `release/`
@@ -42,6 +42,19 @@ docs/                            language reference, roadmap, testing guide, dev
 e2e/                             end-to-end tests of the built app (own tsconfig; vitest.e2e.config.mts)
   smoke.e2e.ts                   launch, enter, exit(), relaunch, restored
   app-driver.ts                  App: launches Electron on a temp user data folder, drives the page over CDP
+src/language/                    the sheet language, bundled into the worker (own tsconfig: ES only, no DOM/WebWorker)
+  lexer.ts, parser.ts, ast.ts    Lexer (tokens with columns), Parser (Pratt), syntax tree types
+  interpreter.ts                 Interpreter: evaluates the tree, keeps l<n> results, functions, variables; snapshot/restore
+  user-function.ts               UserFunction: a function defined in the sheet (name, typed params, body, source, signature)
+  types.ts                       static types (ValueType, FunctionType), assignable, typeOf, expect: the type rules
+  checker.ts                     TypeChecker: a user function's body against its declared types, without running it
+  migrations.ts                  upgrades a saved InterpreterState from older language versions
+  value.ts                       Value types (List, SheetFunction...), isList, isFunction, typeName
+  sheet-globals.ts               built-in sheet functions (sum, avg, s, n, list, range, len, at, map, title, clear, exit); SheetHost
+  format.ts                      value/error formatting, saveValue
+  state.ts                       InterpreterState (saved), SheetGlobalInfo (autocomplete): the plain data the app gets
+  version.ts                     LANGUAGE_VERSION, saved with each sheet's interpreter state
+  test-sheet.ts                  test helpers: TestSheet (entries in, console text out, host requests)
 src/main/main.ts                 main process (window, menu, lifecycle)
 src/preload/preload.ts           contextBridge API; types in src/shared/api.ts, declared in renderer/global.d.ts
 src/renderer/                    bundled by Vite (vite.config.mts), one class per file
@@ -57,21 +70,11 @@ src/renderer/                    bundled by Vite (vite.config.mts), one class pe
   autocomplete.ts                Autocomplete: suggestion list for built-ins, functions and variables
   highlight.ts                   syntax highlighting (input, entries, results), from the lexer's patterns
   messages.ts                    renderer <-> worker message types
-  language.ts                    LANGUAGE_VERSION, saved with each sheet's interpreter state
   test-worker.ts                 InProcessWorker: the real worker run in-process, for DOM tests
   test-ui.ts                     DOM test helpers: ConsoleDriver (sheet()), tab titles, clicks
-  worker/                        evaluator worker (own tsconfig, WebWorker lib)
-    eval-worker.ts               entry: evaluate, clear, posts the sheet's names for autocomplete
-    lexer.ts, parser.ts, ast.ts  Lexer (tokens with columns), Parser (Pratt), syntax tree types
-    interpreter.ts               Interpreter: evaluates the tree, keeps l<n> results, functions, variables; snapshot/restore
-    user-function.ts             UserFunction: a function defined in the sheet (name, typed params, body, source, signature)
-    types.ts                     static types (ValueType, FunctionType), assignable, typeOf, expect: the type rules
-    checker.ts                   TypeChecker: a user function's body against its declared types, without running it
-    migrations.ts                upgrades a saved InterpreterState from older language versions
-    value.ts                     Value types (List, SheetFunction...), isList, isFunction, typeName
-    sheet-globals.ts             built-in sheet functions (sum, avg, s, n, list, range, len, at, map, title, clear, exit)
-    format.ts, post.ts           value/error formatting, saveValue; typed postMessage
-    test-sheet.ts                test helpers: TestSheet (entries in, console text out), capturePosts
+  worker/                        evaluator worker (own tsconfig, WebWorker lib): the language's glue
+    eval-worker.ts               entry: runs an Interpreter, answers requests, posts results, state, names; the SheetHost
+    post.ts                      typed postMessage
 ```
 
 ## Changing the language
@@ -80,7 +83,8 @@ The full reference is `docs/language.md`. The rules for any change:
 
 - Types are strict: no implicit conversions. A new type or operator throws a `TypeError` on mismatched operands rather than converting them; conversions are explicit built-ins (`s`, `n`).
 - Shown values can be typed back in (strings as JSON, lists as `list(...)`); keep it that way for new types.
-- Built-ins go in `sheetGlobals` (`worker/sheet-globals.ts`); see "Adding a built-in" in `docs/language.md`.
+- Built-ins go in `sheetGlobals` (`language/sheet-globals.ts`); see "Adding a built-in" in `docs/language.md`.
+- `src/language/` depends on nothing outside it, and has no DOM or WebWorker types: what it needs from the app goes through `SheetHost`, which the worker implements.
 - When a change makes saved states read differently or fail (syntax, reserved names, `format` output, function semantics), bump `LANGUAGE_VERSION` and add a migration (see "Saved states and language versions").
 - Update `docs/language.md`, the roadmap and the journal in the same commit.
 
@@ -88,15 +92,15 @@ The full reference is `docs/language.md`. The rules for any change:
 
 - Journal tab: always first, can't be closed (Ctrl+W ignores it), read-only, not part of the session; Ctrl+Tab cycles through it. A Vite plugin in `vite.config.mts` parses `docs/dev-journal.yml` at build time (a YAML error fails the build; a reused id, tasks included, makes it invalid), so rebuild after editing. While it's active, the session saves the last active sheet as `active`.
 - Autocomplete: names starting with the word at the caret. Tab inserts `name(` (`name()` with no params, `name` for a variable not holding a function). Enter inserts too when the pick completes the word (`completesWord`), else evaluates, like VS Code's "smart" Enter. Nothing is suggested inside a string literal.
-- Session: autosaved to `<userData>/session.json`: `%APPDATA%/calczone-dev` in dev (set in `main.ts`), `%APPDATA%/calczone` packaged (the installed copy's), `CALCZONE_USER_DATA` overrides both (e2e). Saved 500 ms after any change (`onChange` callbacks up through `TabStrip`) and synchronously on `beforeunload` (`saveNow` → `sendSync`). Each tab is a full snapshot (output lines, history, draft, `nextLabel`, the worker's `InterpreterState`), so nothing is re-evaluated on launch. The worker pushes its state after every eval/clear, because unload can't wait on it; a fresh worker gets `restore` first. New interpreter state goes in `InterpreterState` (`messages.ts`) and `isConsole` in `session.ts`. The session's `version` is only for the file's shape. One that can't be read (corrupt, invalid, or from a newer language) is renamed to `session-unreadable-<time>.json` first, so it isn't overwritten. Main only stores the string (atomic tmp + rename). Driving the dev app reads and overwrites the dev session: back it up first.
+- Session: autosaved to `<userData>/session.json`: `%APPDATA%/calczone-dev` in dev (set in `main.ts`), `%APPDATA%/calczone` packaged (the installed copy's), `CALCZONE_USER_DATA` overrides both (e2e). Saved 500 ms after any change (`onChange` callbacks up through `TabStrip`) and synchronously on `beforeunload` (`saveNow` → `sendSync`). Each tab is a full snapshot (output lines, history, draft, `nextLabel`, the worker's `InterpreterState`), so nothing is re-evaluated on launch. The worker pushes its state after every eval/clear, because unload can't wait on it; a fresh worker gets `restore` first. New interpreter state goes in `InterpreterState` (`language/state.ts`) and `isConsole` in `session.ts`. The session's `version` is only for the file's shape. One that can't be read (corrupt, invalid, or from a newer language) is renamed to `session-unreadable-<time>.json` first, so it isn't overwritten. Main only stores the string (atomic tmp + rename). Driving the dev app reads and overwrites the dev session: back it up first.
 
 ## Architecture rules
 
 - Keep `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true` and the strict CSP (`'self'` only, no inline, no `'unsafe-eval'`).
 - Privileged features: type in `shared/api.ts`, implement in preload, declare in `global.d.ts`; Node/OS work goes in main via `ipcMain.handle`. The sandboxed preload can only `require('electron')` (`import type` is fine).
 - Entries are interpreted, never run as JavaScript (no `eval`). They're evaluated only in the worker, so a long evaluation can't freeze the UI and Esc can stop it. The worker sends back only strings.
-- Vite config: `base: './'` (the app loads over `file://`), worker `format: 'iife'`, and a plugin that imports `*.yml` as parsed data (with the `yaml` devDependency). The worker must be created as `new Worker(new URL('./worker/eval-worker.ts', import.meta.url))` for Vite to bundle it.
-- tsconfigs extend `tsconfig.base.json`: root (main/preload/shared, Node, `nodenext`, emits), `src/renderer` (DOM, noEmit), `src/renderer/worker` (WebWorker, noEmit). TypeScript is v7: use `nodenext`/`bundler`, not `node10`.
+- Vite config: `base: './'` (the app loads over `file://`), worker `format: 'iife'`, and a plugin that imports `*.yml` as parsed data (with the `yaml` devDependency). The worker must be created as `new Worker(new URL('./worker/eval-worker.ts', import.meta.url))` for Vite to bundle it. Vite's root is `src/renderer`, so Vitest's `test.dir` is `..` to find the tests in `src/language` too.
+- tsconfigs extend `tsconfig.base.json`: root (main/preload/shared, Node, `nodenext`, emits), `src/renderer` (DOM, noEmit), `src/renderer/worker` (WebWorker, noEmit), `src/language` (ES only, noEmit). TypeScript is v7: use `nodenext`/`bundler`, not `node10`.
 
 ## Gotchas
 

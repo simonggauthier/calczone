@@ -31,6 +31,8 @@ export default defineConfig({
   // Unit tests (npm test): *.test.ts next to the code they test, run in Node. Tests stub worker
   // globals (postMessage) with vi.stubGlobal; they're restored after each test.
   test: {
+    // All of src/, not only the root: the language's tests are in src/language.
+    dir: '..',
     unstubGlobals: true,
   },
 });

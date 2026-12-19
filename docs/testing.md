@@ -1,7 +1,8 @@
 # Testing calczone
 
 `npm test` runs the unit and DOM tests (Vitest, in Node); `npm run test:e2e` builds and runs the
-end-to-end smoke test. Tests are `*.test.ts` next to the code, typechecked with it.
+end-to-end smoke test. Tests are `*.test.ts` next to the code, typechecked with it, anywhere in
+`src/` (Vitest's `test.dir`, since Vite's root is `src/renderer`).
 
 ## Unit tests
 
@@ -9,9 +10,13 @@ They cover the language, saving and migrating interpreter states, the worker's m
 renderer's DOM-free parts (`parseSession`, `parseJournal`, which also checks the real journal,
 `InputHistory`, `highlight`).
 
-- The language: `interpreter.test.ts`, tables of entries and what the console shows, via
-  `TestSheet` in `worker/test-sheet.ts`. Add cases with every language change.
-- Built-ins that post (`title`, `clear`, `exit`) need `capturePosts()`: Node has no `postMessage`.
+- The language (`src/language/`): `interpreter.test.ts`, tables of entries and what the console
+  shows, via `TestSheet` in `test-sheet.ts`; `session-state.test.ts` for snapshot, restore and
+  migrations. Add cases with every language change.
+- What built-ins ask of the app (`title`, `clear`, `exit`) is in a `TestSheet`'s `requests`
+  (`[['title', 'My budget']]`).
+- The worker: `eval-worker.test.ts` stubs `postMessage` and `addEventListener` and checks the
+  messages it posts, the host's included.
 
 ## DOM tests
 

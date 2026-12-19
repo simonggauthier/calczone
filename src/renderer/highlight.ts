@@ -1,4 +1,4 @@
-import { IDENTIFIER, LONG_PUNCTUATION, NUMBER, PUNCTUATION } from './worker/lexer';
+import { IDENTIFIER, LONG_PUNCTUATION, NUMBER, PUNCTUATION } from '../language/lexer';
 
 // Syntax highlighting for entries and results: splits text into spans the way the Lexer would,
 // but never throws, since the text may be half-typed or not an entry at all.

@@ -1,7 +1,7 @@
 // Turns sheet values and errors into the text shown in the console. The worker only ever sends
 // strings back.
 
-import type { SavedValue } from '../messages';
+import type { SavedValue } from './state';
 import type { Expression } from './ast';
 import { UserFunction } from './user-function';
 import { isList, type Defined, type Value } from './value';

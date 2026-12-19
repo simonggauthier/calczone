@@ -2,8 +2,8 @@
 // the current one. Migrations work on the plain data (function sources, formatted values) and
 // can't rely on the current lexer or parser to read old syntax.
 
-import { LANGUAGE_VERSION } from '../language';
-import type { InterpreterState, SavedValue } from '../messages';
+import { LANGUAGE_VERSION } from './version';
+import type { InterpreterState, SavedValue } from './state';
 
 type Migration = (state: InterpreterState) => InterpreterState;
 

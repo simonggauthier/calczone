@@ -4,6 +4,10 @@ What the sheet language does today, and how it's implemented. What's planned is 
 `language-roadmap.md`; what's next in `dev-journal.yml`. The tests (`interpreter.test.ts`) are the
 exact spec: this describes the rules, and the error messages quoted here are examples.
 
+The code is in `src/language/` (file names below are in it unless a path says otherwise). It
+depends on nothing outside that folder and has no DOM or WebWorker types (its own tsconfig);
+the worker (`src/renderer/worker/eval-worker.ts`) runs it and connects it to the app.
+
 ## Entries and values
 
 - One expression, function definition or assignment per entry. Newlines are whitespace.
@@ -11,7 +15,7 @@ exact spec: this describes the rules, and the error messages quoted here are exa
   right-associative and tighter than unary minus (`-2^2 = -4`).
 - Errors use JS error names: `SyntaxError: Unexpected ')' at column 5`.
 - Values are `number | string | function | list | undefined` (`undefined` = a built-in with no
-  result), in `worker/value.ts`. Their static types (`worker/types.ts`) add `any` and `void` (no
+  result), in `value.ts`. Their static types (`types.ts`) add `any` and `void` (no
   value, only returned).
 
 ## Strict types
@@ -113,9 +117,9 @@ and saved as `<built-in function title>`. Every operator and built-in argument r
 
 ## Syntax highlighting
 
-The renderer highlights the input, entries and successful results (`highlight.ts`) with the
-Lexer's own patterns (`NUMBER`, `IDENTIFIER`, `PUNCTUATION`, `LONG_PUNCTUATION`, exported from
-`worker/lexer.ts`), so new punctuation is highlighted without flagging it. It never throws:
+The renderer highlights the input, entries and successful results (`src/renderer/highlight.ts`)
+with the Lexer's own patterns (`NUMBER`, `IDENTIFIER`, `PUNCTUATION`, `LONG_PUNCTUATION`, exported
+from `lexer.ts`), so new punctuation is highlighted without flagging it. It never throws:
 numbers, strings, names, calls (a name before `(`) and types (after `:` or `->`, and inside a
 function type's parentheses). It flags an unexpected character and a `)` with no `(`; in a
 submitted entry also an unclosed `(` and an unterminated string; nothing in a result. A new
@@ -124,7 +128,7 @@ plain.
 
 ## Adding a built-in
 
-Add an entry `{ name, params, returns, call }` to `sheetGlobals` in `worker/sheet-globals.ts`.
+Add an entry `{ name, params, returns, call }` to `sheetGlobals` in `sheet-globals.ts`.
 Never name one `l<n>`.
 
 - `params` is shown by autocomplete. The argument count is checked before the arguments are
@@ -141,15 +145,17 @@ Never name one `l<n>`.
 - `call(args, context)`: `context.descriptions` names the arguments in errors;
   `context.call(fn, name, args, descriptions)` calls a function value with the sheet's checks
   (`map`).
-- A built-in that needs the UI posts a message (`title`, `clear`, `exit`): add it to `messages.ts`,
-  `SheetEvaluatorHandlers` and `SheetConsole`. Testing one needs `capturePosts()`.
+- A built-in that acts on the app (`title`, `clear`, `exit`) asks `context.host`, a `SheetHost`:
+  the language can't reach the UI itself. Add the request to `SheetHost`, then to the worker's host
+  in `eval-worker.ts` (it posts a message), `messages.ts`, `SheetEvaluatorHandlers` and
+  `SheetConsole`. `TestSheet` records host requests in `requests`.
 
 ## Saved states and language versions
 
 Each `InterpreterState` carries the `language` version it was written in (absent = 1). When a
 language change makes saved states read differently or fail (syntax, reserved names, `format`
-output, function semantics), bump `LANGUAGE_VERSION` (`language.ts`) and add a migration to
-`MIGRATIONS` (`worker/migrations.ts`, plain data, never the current parser on old syntax; each
+output, function semantics), bump `LANGUAGE_VERSION` (`version.ts`) and add a migration to
+`MIGRATIONS` (`migrations.ts`, plain data, never the current parser on old syntax; each
 migration's comment says what changed). `restore` migrates, and the worker then posts the upgraded
 state so it gets saved. A change that only makes former errors valid (as variables did: `a = 3`
 was a SyntaxError) needs no bump.

@@ -1,16 +1,16 @@
 // The worker's messages to and from its sheet (messages.ts), with the worker globals stubbed.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LANGUAGE_VERSION } from '../language';
+import { LANGUAGE_VERSION } from '../../language/version';
 import type { EvalRequest, EvalWorkerMessage } from '../messages';
-import { capturePosts } from './test-sheet';
 
 let posted: EvalWorkerMessage[];
 let send: (request: EvalRequest) => void;
 
-// A fresh worker, as SheetEvaluator starts one.
+// A fresh worker, as SheetEvaluator starts one. What it posts goes to `posted`.
 beforeEach(async () => {
-  posted = capturePosts();
+  posted = [];
+  vi.stubGlobal('postMessage', (message: EvalWorkerMessage) => posted.push(message));
   const listeners = new Map<string, (event: unknown) => void>();
   vi.stubGlobal('addEventListener', (type: string, listener: (event: unknown) => void) => listeners.set(type, listener));
   vi.resetModules();
@@ -50,6 +50,14 @@ describe('eval worker', () => {
       { type: 'title', title: 'Budget' },
       { type: 'result', id: 1, ok: true, text: '"Budget"' },
     ]);
+  });
+
+  it('title(), clear() and exit() ask the renderer', () => {
+    posted.length = 0;
+    send({ type: 'eval', id: 1, label: 1, code: 'title("  My\n  budget ")' });
+    send({ type: 'eval', id: 2, label: 2, code: 'clear()' });
+    send({ type: 'eval', id: 3, label: 3, code: 'exit()' });
+    expect(take('title', 'clear', 'exit')).toEqual([{ type: 'title', title: 'My budget' }, { type: 'clear' }, { type: 'exit' }]);
   });
 
   it('clears the results, functions and variables', () => {

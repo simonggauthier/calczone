@@ -1,5 +1,6 @@
-import { LANGUAGE_VERSION } from './language';
-import type { EvalRequest, EvalWorkerMessage, InterpreterState, LogLevel, SheetGlobalInfo } from './messages';
+import { LANGUAGE_VERSION } from '../language/version';
+import type { InterpreterState, SheetGlobalInfo } from '../language/state';
+import type { EvalRequest, EvalWorkerMessage, LogLevel } from './messages';
 
 // What the worker reports back, for the sheet's console to show.
 export interface SheetEvaluatorHandlers {

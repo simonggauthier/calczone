@@ -1,10 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { capturePosts, run, TestSheet } from './test-sheet';
-
-// clear(), exit() and title() post to the renderer.
-beforeEach(() => {
-  capturePosts();
-});
+import { describe, expect, it } from 'vitest';
+import { run, TestSheet } from './test-sheet';
 
 // Each case: entries evaluated in a fresh sheet, and what the console shows for the last one.
 type Case = [entries: string | string[], shown: string];
@@ -132,17 +127,17 @@ describe('built-ins', () => {
     expect(run('s(nope, 1)')).toBe('TypeError: s() takes 1 argument, got 2');
   });
 
-  it('title() posts the trimmed, one-line title and returns it', () => {
-    const posted = capturePosts();
-    expect(run('title("  My\n  budget ")')).toBe('"My budget"');
-    expect(posted).toEqual([{ type: 'title', title: 'My budget' }]);
+  it('title() asks the host for the trimmed, one-line title and returns it', () => {
+    const sheet = new TestSheet();
+    expect(sheet.run('title("  My\n  budget ")')).toBe('"My budget"');
+    expect(sheet.requests).toEqual([['title', 'My budget']]);
   });
 
-  it('clear() and exit() post to the renderer and have no value', () => {
-    const posted = capturePosts();
-    expect(run('clear()')).toBe('undefined');
-    expect(run('exit()')).toBe('undefined');
-    expect(posted).toEqual([{ type: 'clear' }, { type: 'exit' }]);
+  it('clear() and exit() ask the host and have no value', () => {
+    const sheet = new TestSheet();
+    expect(sheet.run('clear()')).toBe('undefined');
+    expect(sheet.run('exit()')).toBe('undefined');
+    expect(sheet.requests).toEqual([['clear'], ['exit']]);
   });
 
   it('a call with no value is not an operand', () => {

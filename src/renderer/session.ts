@@ -1,5 +1,6 @@
-import { LANGUAGE_VERSION } from './language';
-import type { InterpreterState, LogLevel, SavedResult, SavedValue, SavedVariable } from './messages';
+import { LANGUAGE_VERSION } from '../language/version';
+import type { InterpreterState, SavedResult, SavedValue, SavedVariable } from '../language/state';
+import type { LogLevel } from './messages';
 
 // The autosaved session: every open sheet, restored on launch as it was left. Stored by the
 // main process as JSON (window.session); the shape is ours.

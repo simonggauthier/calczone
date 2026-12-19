@@ -1,18 +1,28 @@
-// Test helpers: a sheet's interpreter driven as the worker drives it, and the messages built-ins
-// post to the renderer.
+// Test helpers: a sheet's interpreter driven as the worker drives it, and what its built-ins ask
+// of the app.
 
-import { vi } from 'vitest';
-import type { EvalWorkerMessage } from '../messages';
 import { format, formatError } from './format';
 import { Interpreter } from './interpreter';
+import type { SheetHost } from './sheet-globals';
+
+// A request a built-in made of the host: `['title', 'My budget']`, `['clear']`, `['exit']`.
+export type HostRequest = ['title', string] | ['clear'] | ['exit'];
 
 export class TestSheet {
   readonly interpreter: Interpreter;
+  // What title(), clear() and exit() asked of the app, in order. Only for an interpreter the
+  // sheet made.
+  readonly requests: HostRequest[] = [];
   private label: number;
 
   // `label`: the last entry's, for an interpreter that already has results.
-  constructor(interpreter = new Interpreter(), label = 0) {
-    this.interpreter = interpreter;
+  constructor(interpreter?: Interpreter, label = 0) {
+    const host: SheetHost = {
+      title: (title) => this.requests.push(['title', title]),
+      clear: () => this.requests.push(['clear']),
+      exit: () => this.requests.push(['exit']),
+    };
+    this.interpreter = interpreter ?? new Interpreter(host);
     this.label = label;
   }
 
@@ -35,12 +45,4 @@ export class TestSheet {
 // What the console shows for the last of `entries`, in a fresh sheet.
 export function run(...entries: string[]): string {
   return new TestSheet().run(...entries);
-}
-
-// The messages the worker posts from now on (it calls the global `postMessage`, which Node
-// doesn't have). Undone by `vi.unstubAllGlobals()`.
-export function capturePosts(): EvalWorkerMessage[] {
-  const posted: EvalWorkerMessage[] = [];
-  vi.stubGlobal('postMessage', (message: EvalWorkerMessage) => posted.push(message));
-  return posted;
 }

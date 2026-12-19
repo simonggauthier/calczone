@@ -1,12 +1,19 @@
-import { LANGUAGE_VERSION } from '../language';
-import type { InterpreterState, SavedValue, SheetGlobalInfo } from '../messages';
+import { LANGUAGE_VERSION } from './version';
+import type { InterpreterState, SavedValue, SheetGlobalInfo } from './state';
 import type { Assignment, BinaryOperator, Entry, Expression, FunctionDefinition } from './ast';
 import { TypeChecker } from './checker';
 import { describe, formatError, parseFormatted, saveValue } from './format';
 import { Lexer } from './lexer';
 import { migrate } from './migrations';
 import { Parser } from './parser';
-import { findSheetGlobal, sheetGlobalInfo, type CallContext, type SheetGlobal } from './sheet-globals';
+import {
+  findSheetGlobal,
+  NO_HOST,
+  sheetGlobalInfo,
+  type CallContext,
+  type SheetGlobal,
+  type SheetHost,
+} from './sheet-globals';
 import {
   checkArity,
   expect,
@@ -50,6 +57,14 @@ export class Interpreter {
   // this one (the generation it's mapped to) needs no checking again until the next.
   private generation = 0;
   private readonly checked = new WeakMap<UserFunction, number>();
+
+  // What title(), clear() and exit() ask of the app.
+  private readonly host: SheetHost;
+
+  // By default, title(), clear() and exit() do nothing but return.
+  constructor(host: SheetHost = NO_HOST) {
+    this.host = host;
+  }
 
   // Evaluates an entry and stores its value, or what it threw, as `l<label>`. A definition's
   // value is the function it defines, an assignment's the value it assigns.
@@ -275,6 +290,7 @@ export class Interpreter {
         checkArity(signatureOf(callee), name, calleeArgs.length);
         return this.apply(callee, calleeArgs, calleeDescriptions);
       },
+      host: this.host,
     };
     // The Interpreter checked the types `takes` declares: `call` can take them as they are.
     const call = fn.call as (args: Defined[], context: CallContext) => Value;

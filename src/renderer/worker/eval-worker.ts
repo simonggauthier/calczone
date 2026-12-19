@@ -3,11 +3,11 @@
 // Interpreter, not as JavaScript. Running in a worker keeps a long evaluation from freezing the
 // UI, and lets Esc stop one by terminating the worker.
 
-import { LANGUAGE_VERSION } from '../language';
+import { format, formatError } from '../../language/format';
+import { Interpreter } from '../../language/interpreter';
+import { stateVersion } from '../../language/migrations';
+import { LANGUAGE_VERSION } from '../../language/version';
 import type { EvalRequest } from '../messages';
-import { format, formatError } from './format';
-import { Interpreter } from './interpreter';
-import { stateVersion } from './migrations';
 import { post } from './post';
 
 // A bug in the interpreter itself shouldn't fail silently.
@@ -15,7 +15,12 @@ addEventListener('error', (e) => {
   post({ type: 'log', level: 'error', text: formatError(e.error ?? e.message) });
 });
 
-const interpreter = new Interpreter();
+// The built-ins that act on the app ask the renderer to (sheet-evaluator.ts).
+const interpreter = new Interpreter({
+  title: (title) => post({ type: 'title', title }),
+  clear: () => post({ type: 'clear' }),
+  exit: () => post({ type: 'exit' }),
+});
 post({ type: 'globals', globals: interpreter.completions() });
 
 // Evaluation is synchronous, so a `clear` request can't arrive while an entry is running.
