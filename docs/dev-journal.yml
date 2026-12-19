@@ -121,12 +121,12 @@
           done: true
     - id: 80
       title: Journal tab, a toggle to hide what's done
+      done: true
       notes: >
-        Priority (from Simon's todo). A toggle in the Journal tab hides done items and done
-        tasks; on by default. Open: where it goes (a checkbox above the sections?), whether an
-        item marked done that still has tasks left is hidden, whether the done count beside an
-        item's tasks stays, and whether the toggle's state is remembered across launches (the
-        journal isn't part of the session).
+        Priority (from Simon's todo). A "Hide what's done" checkbox above the sections hides
+        done items (their tasks with them) and done tasks. It's on at every launch, not
+        remembered (the journal isn't part of the session). The done count beside an item's
+        tasks stays, and a section with every item done says "All done." while hiding.
     - id: 81
       title: A menu item to load the session from the server now
       notes: >

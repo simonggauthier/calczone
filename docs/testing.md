@@ -28,8 +28,10 @@ renderer's DOM-free parts (`parseSession`, `parseJournal`, which also checks the
 
 A file starting `// @vitest-environment happy-dom` builds the renderer classes on a simulated DOM:
 `tabs.test.ts` (TabStrip, sessions restored), `sheet-console.test.ts`, `autocomplete.test.ts`,
+`journal-tab.test.ts` (`JournalTab` given a journal of its own, and `parseJournal`),
 `renderer.test.ts` (the entry, imported afresh per test: launch, autosave, shortcuts). Add cases
-with every UI change.
+with every UI change. Put what's tested in the document: happy-dom's `click()` on a checkbox
+outside it toggles `checked` without firing `change`.
 
 - `test-ui.ts` drives them as the user does: `sheet()` is the active console's `ConsoleDriver`
   (`enter`, `type`, `press`, `lines`, `lineElements`, `waitForLines`, `suggestions`,

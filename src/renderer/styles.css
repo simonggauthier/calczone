@@ -119,8 +119,19 @@ body {
   font-size: 1rem;
 }
 
-.journal h2:not(:first-child) {
+.journal h2:not(:first-of-type) {
   margin-top: 18px;
+}
+
+.journal-hide-done {
+  display: block;
+  margin-bottom: 12px;
+  user-select: none;
+}
+
+.journal-all-done {
+  margin: 4px 0 0;
+  color: color-mix(in srgb, CanvasText 55%, Canvas);
 }
 
 .journal ul {

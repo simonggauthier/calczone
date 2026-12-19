@@ -17,13 +17,15 @@ export interface JournalItem {
 }
 
 // The always-open, read-only tab listing the dev journal. It isn't a sheet: it can't be closed
-// and isn't saved with the session.
+// and isn't saved with the session. A checkbox, on at every launch, hides what's done.
 export class JournalTab {
   readonly element = document.createElement('div');
   readonly panel = document.createElement('section');
   private readonly titleButton = document.createElement('button');
+  private readonly hideDone = document.createElement('input');
 
-  constructor(activate: () => void) {
+  // data: the YAML's parsed data, checked here; the real journal unless a test gives one.
+  constructor(activate: () => void, data: unknown = journalData) {
     this.element.className = 'tab';
     this.titleButton.className = 'tab-title';
     this.titleButton.textContent = '⭐ Journal';
@@ -35,9 +37,17 @@ export class JournalTab {
     this.panel.id = 'journal';
     this.panel.setAttribute('role', 'tabpanel');
     this.panel.tabIndex = -1; // focused when active, so the keyboard scrolls it
-    this.render(parseJournal(journalData));
+    this.render(parseJournal(data));
 
     this.titleButton.addEventListener('click', activate);
+  }
+
+  // Done items (their tasks with them) are hidden while the checkbox is on, and a section with
+  // nothing left says so.
+  private showDone(): void {
+    const hide = this.hideDone.checked;
+    for (const item of this.panel.querySelectorAll<HTMLElement>('li.done')) item.hidden = hide;
+    for (const note of this.panel.querySelectorAll<HTMLElement>('.journal-all-done')) note.hidden = !hide;
   }
 
   setActive(active: boolean): void {
@@ -55,13 +65,27 @@ export class JournalTab {
       this.panel.append(error);
       return;
     }
+    const toggle = document.createElement('label');
+    toggle.className = 'journal-hide-done';
+    this.hideDone.type = 'checkbox';
+    this.hideDone.checked = true;
+    this.hideDone.addEventListener('change', () => this.showDone());
+    toggle.append(this.hideDone, " Hide what's done");
+    this.panel.append(toggle);
     for (const { section, items } of journal) {
       const heading = document.createElement('h2');
       heading.textContent = section;
       const list = document.createElement('ul');
       list.append(...items.map(renderItem));
       this.panel.append(heading, list);
+      if (items.length > 0 && items.every((item) => item.done)) {
+        const allDone = document.createElement('p');
+        allDone.className = 'journal-all-done';
+        allDone.textContent = 'All done.';
+        this.panel.append(allDone);
+      }
     }
+    this.showDone();
   }
 }
 
